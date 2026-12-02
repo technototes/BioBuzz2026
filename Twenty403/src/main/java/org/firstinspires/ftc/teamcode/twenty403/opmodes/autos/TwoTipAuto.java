@@ -35,10 +35,9 @@ public class TwoTipAuto extends CommandOpMode {
         paths = new AutoPaths();
         panelsTelemetry = PanelsTelemetry.INSTANCE;
         //robot.follower.setPose(PedroConstants.Poses.South);
-        robot.follower.setPose(paths.pathStartToGardenLaunch().get(0));
+        robot.follower.setPose(paths.pathGardenLaunchToGarden().get(0));
         CommandScheduler.scheduleForState(
             new SequentialCommandGroup(
-                new PedroPathCommand(robot.follower, paths.pathStartToGardenLaunch()),
                 AutoCommands.AutoFirePollen(robot),
                 AutoCommands.Intake(robot),
                 new ParallelRaceGroup(

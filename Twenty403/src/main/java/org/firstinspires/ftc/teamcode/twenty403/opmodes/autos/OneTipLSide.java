@@ -31,11 +31,10 @@ public class OneTipLSide extends CommandOpMode {
         paths = new AutoPaths();
         panelsTelemetry = PanelsTelemetry.INSTANCE;
         //robot.follower.setPose(PedroConstants.Poses.South);
-        robot.follower.setPose(paths.NorthStartToLaunch().get(0));
+        robot.follower.setPose(paths.NorthLaunchToPark().get(0));
         CommandScheduler.scheduleForState(
             new SequentialCommandGroup(
                 new WaitCommand(14),
-                new PedroPathCommand(robot.follower, paths.NorthStartToLaunch()),
                 AutoCommands.AutoFirePollen(robot),
                 new PedroPathCommand(robot.follower, paths.NorthLaunchToPark()),
                 CommandScheduler::terminateOpMode
