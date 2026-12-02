@@ -58,6 +58,7 @@ public class JustDrivingTeleOp extends CommandOpMode {
         robot = new Robot(hardware, Alliance.BLUE);
         controlsOperator = new OperatorController(codriverGamepad, robot);
         controlsDriver = new DriverController(driverGamepad, robot);
+        robot.drivebaseSubsystem.restorePose();
         if (Setup.Connected.LIMELIGHT) {
             limelight = hardwareMap.get(Limelight3A.class, LIMELIGHT);
             limelight.setPollRateHz(100);

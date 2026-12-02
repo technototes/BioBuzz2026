@@ -53,6 +53,17 @@ public class DrivebaseSubsystem implements Subsystem, Loggable {
         rotateJoystick = rot;
     }
 
+    @Log(name = "curPose")
+    public static String Pose = "";
+
+    static Pose curPose = null;
+
+    public void restorePose() {
+        if (curPose != null) {
+            follower.setPose(curPose);
+        }
+    }
+
     @Override
     public void periodic() {
         if (follower == null) {
@@ -62,11 +73,19 @@ public class DrivebaseSubsystem implements Subsystem, Loggable {
         X = fwdJoystick; //pose.x();
         Y = strafeJoystick; //pose.y();
         H = (pose.heading() * 180) / Math.PI;
-        busy = follower.isBusy();
-        if (!follower.isBusy()) {
+        busy = follower.following();
+        if (!busy) {
             double rotate = getRotation();
             follower.manual(
                 ManualDrive.fieldCentric(fwdJoystick, strafeJoystick, rotate, pose.heading())
+            );
+        } else {
+            curPose = pose;
+            DrivebaseSubsystem.Pose = String.format(
+                "X:%1.1f Y:%1.1f H:%d",
+                pose.x(),
+                pose.y(),
+                (int) ((pose.heading() * 180) / Math.PI)
             );
         }
         follower.update();
