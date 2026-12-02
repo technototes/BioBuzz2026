@@ -44,7 +44,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
     public static double TARGET_SWITCH_THRESHOLD = 72;
     public static double TURRET_CENTER = 0.5;
     public static double TURRET_MIN = 0.04;
-    public static double TURRET_MAX = 0.9;
+    public static double TURRET_MAX = 0.96;
 
     @Log.Number(name = "target servo Pos")
     public static double targetServoPos = 0;
