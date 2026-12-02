@@ -107,16 +107,14 @@ public class Paths {
         return curve(
             p2.Launch2,
             p2.NearFlowerPreIntCtrl1,
-            p2.NearFlowerPreIntCtrl2,
             p2.NearFlowerPreInt
-        ).tangent();
+        ).linear(p2.Launch2Head, p2.NearFlowerIntHead);
     }
 
     public Path DLaunch3ToNearFlowerPreInt() {
         return curve(
             p2.Launch3,
             p2.NearFlowerPreIntCtrl1,
-            p2.NearFlowerPreIntCtrl2,
             p2.NearFlowerPreInt
         ).tangent();
     }
