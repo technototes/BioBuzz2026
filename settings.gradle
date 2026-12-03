@@ -14,6 +14,7 @@ project(':RobotLibrary').projectDir = new File('TechnoLib/RobotLibrary') // FLIP
 
 include ':Sixteen750'
 include ':Twenty403'
+include ':BotTwo'
 
 // These are other 'bots' that we should build until we're at competitions
 include ':LearnBot'                                                      // FLIP: BUILD ALL BOTS

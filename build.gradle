@@ -35,7 +35,8 @@ repositories {
 tasks.register('justAssembleDebug', GradleBuild) {
     tasks = [
             ':Twenty403:assembleDebug',
-            ':Sixteen750:assembleDebug'
+            ':Sixteen750:assembleDebug',
+            ':BotTwo:assembleDebug'
     ]
 }
 
@@ -43,6 +44,5 @@ idea {
   module {
     // Add relative paths to folders you want to exclude from indexing
     excludeDirs += file('node_modules')
-    excludeDirs += file('pedroviz/node_modules')
   }
 }
