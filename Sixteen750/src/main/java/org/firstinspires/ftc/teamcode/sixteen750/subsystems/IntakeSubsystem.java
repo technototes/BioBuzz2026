@@ -20,7 +20,7 @@ public class IntakeSubsystem implements Loggable, Subsystem {
 
     public static double REJECT_VELOCITY = -0.6;
     public static double TRANSFER1_HOLD_VELOCITY = 0.63;
-    public static double TRANSFER2_HOLD_VELOCITY = 0.45;
+    public static double TRANSFER2_HOLD_VELOCITY = 0.3;
     public static double INTAKE_FEED_VELOCITY = 0.75;
     public static double TRANSFER1_FEED_VELOCITY = 0.95;
     public static double TRANSFER2_FEED_VELOCITY = 0.96;
@@ -31,10 +31,10 @@ public class IntakeSubsystem implements Loggable, Subsystem {
     public static double RAMP_UP_POS = 0.3;
     public static double RAMP_DOWN_POS = 0.965;
 
-    //@Log.Number(name = "transfer1 current")
+    @Log.Number(name = "transfer1 current")
     public static double transferCurrent1 = 0.0;
 
-    //@Log.Number(name = "transfer2 current")
+    @Log.Number(name = "transfer2 current")
     public static double transferCurrent2 = 0.0;
 
     boolean hasHardware;
@@ -115,8 +115,8 @@ public class IntakeSubsystem implements Loggable, Subsystem {
 
     @Override
     public void periodic() {
-        //  transferCurrent1 = _transfer1.getAmperage(CurrentUnit.AMPS);
-        // transferCurrent2 = _transfer2.getAmperage(CurrentUnit.AMPS);
+        transferCurrent1 = _transfer1.getAmperage(CurrentUnit.AMPS);
+        transferCurrent2 = _transfer2.getAmperage(CurrentUnit.AMPS);
         // Add an item to the array and update the index for the next update to the 'circular' array
     }
 
