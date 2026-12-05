@@ -43,14 +43,14 @@ public class Synced3TipPark extends CommandOpMode {
         robot.follower.setPose(Poses.StartPoses.getTripStart());
         CommandScheduler.scheduleForState(
             new SequentialCommandGroup(
-                new PedroPathCommand(robot.follower, p.PStartToLaunch()),
+                new PedroPathCommand(robot.follower, p.PStartToLaunch1()),
                 new WaitCommand(2.3),
                 a.Fire(robot),
                 new PedroPathCommand(robot.follower, p.PLaunch1ToGardenPreInt()).alongWith(
                     t.Intake(robot)
                 ),
-                new PedroPathCommand(robot.follower, p.PGardenPreIntToGardenInt()).withTimeout(1.2),
-                new WaitCommand(.8),
+                new PedroPathCommand(robot.follower, p.PGardenPreIntToGardenInt()).withTimeout(1),
+                new WaitCommand(.65),
                 new PedroPathCommand(robot.follower, p.PGardenIntToLaunch2()).alongWith(
                     t.Reject(robot)
                 ),
@@ -66,19 +66,20 @@ public class Synced3TipPark extends CommandOpMode {
                 ).withTimeout(1),
                 new WaitCommand(0.8),
                 new PedroPathCommand(robot.follower, p.PSideFlowerIntToLaunch3()),
-                new WaitCommand(0.5).alongWith(t.RampUp(robot), a.Fire(robot)),
-                new PedroPathCommand(robot.follower, p.PLaunch3ToSweepInt())
+                new WaitCommand(0.5),
+                    a.Fire(robot)),
+                new PedroPathCommand(robot.follower, p.PLaunch3ToNearFlowerInt())
                     .alongWith(t.Intake(robot))
-                    .withTimeout(4),
-                new WaitCommand(2.2),
+                    .withTimeout(3),
+                new WaitCommand(.8),
+                new PedroPathCommand(robot.follower, p.PNearFlowerIntToLaunch4()),
+                new WaitCommand(0.6).alongWith(t.RampUp(robot)),
                 a.Fire(robot),
-                new PedroPathCommand(robot.follower, p.PSweepIntToCornerInt()).alongWith(
-                    t.Intake(robot)
-                ),
-                new PedroPathCommand(robot.follower, p.PCornerIntToLaunch4()),
-                new WaitCommand(0.4),
+                new PedroPathCommand(robot.follower, p.PLaunch4ToSweepInt()).alongWith(t.Intake(robot)),
+                new PedroPathCommand(robot.follower, p.PSweepIntToLaunch5()),
+                new WaitCommand(0.6),
                 a.Fire(robot),
-                new PedroPathCommand(robot.follower, p.PLaunch4ToPark()),
+                new PedroPathCommand(robot.follower, p.PLaunch5ToPark()).alongWith(t.IntakeStop(robot)),
                 t.GateClose(robot),
                 t.SaveEndOfAuto(robot),
                 t.SaveEndHead(robot),

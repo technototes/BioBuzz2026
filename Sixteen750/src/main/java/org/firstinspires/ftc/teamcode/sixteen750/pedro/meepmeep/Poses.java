@@ -98,7 +98,7 @@ public class Poses {
     @Configurable
     public static class Synced3TipParkPose {
 
-        public static Pose Launch1 = new Pose(54, 22);
+        public static Pose Launch1 = new Pose(54, 18);
         public static double Launch1Head = Math.toRadians(180);
         public static Pose GardenPreInt = new Pose(7, 18);
         public static Pose GardenInt = new Pose(6.7, 7.4);
@@ -110,16 +110,21 @@ public class Poses {
         public static double SideFlowerIntHead = Math.toRadians(90);
         public static Pose Launch3 = new Pose(58, 118);
         public static double Launch3Head = Math.toRadians(180);
-        public static Pose SweepInt = new Pose(58, 12);
-        public static Pose SweepIntCtrl1 = new Pose(73, 46);
-        public static Pose SweepIntCtrl2 = new Pose(40, 26);
-        public static Pose SweepIntCtrl3 = new Pose(39, 7);
-        public static double SweepIntHead = Math.toRadians(0);
-        public static Pose CornerInt = new Pose(9, 18);
-        public static double CornerIntHead = Math.toRadians(180);
-        public static Pose Launch4 = new Pose(46, 22);
-        public static double Launch4Head = Math.toRadians(110);
-        public static Pose Park = new Pose(11, 118);
-        public static double ParkHead = Math.toRadians(110);
+        public static Pose NearFlowerInt = new Pose(11, 47);
+        public static Pose NearFlowerIntCtrl1 = new Pose(15, 100);
+        public static Pose NearFlowerIntCtrl2 = new Pose(39, 38);
+        public static double NearFlowerIntHead = Math.toRadians(180);
+        public static Pose Launch4 = new Pose(36, 12);
+        public static Pose Launch4Ctrl = new Pose(33, 46);
+        public static double Launch4Head = Math.toRadians(58);
+        public static Pose SweepInt = new Pose(36,126);
+        public static Pose SweepIntCtrl1 = new Pose(86,88);
+        public static Pose SweepIntCtrl2 = new Pose(54,126);
+        public static Pose Launch5 = new Pose(56,20);
+        public static Pose Launch5Ctrl = new Pose(72,114);
+        public static double Launch5Head = Math.toRadians(85);
+        public static Pose Park = new Pose(10, 114);
+        public static Pose ParkCtrl = new Pose(32, 32);
+        public static double ParkHead = Math.toRadians(0);
     }
 }

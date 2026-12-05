@@ -154,7 +154,7 @@ public class Paths {
 
     Poses.Synced3TipParkPose p3 = new Poses.Synced3TipParkPose();
 
-    public Path PStartToLaunch() {
+    public Path PStartToLaunch1() {
         return line(sp.TripStart, p3.Launch1).constant(p3.Launch1Head);
     }
 
@@ -181,26 +181,42 @@ public class Paths {
     public Path PSideFlowerIntToLaunch3() {
         return line(p3.SideFlowerInt, p3.Launch3).constant(p3.Launch3Head);
     }
-
-    public Path PLaunch3ToSweepInt() {
+    public Path PLaunch3ToNearFlowerInt() {
         return curve(
-            p3.Launch3,
+                p3.Launch3,
+                p3.NearFlowerIntCtrl1,
+                p3.NearFlowerIntCtrl2,
+                p3.NearFlowerInt
+        ).constant(p3.NearFlowerIntHead);
+    }
+    public Path PNearFlowerIntToLaunch4() {
+        return curve(
+                p3.NearFlowerInt,
+                p3.Launch4Ctrl,
+                p3.Launch4
+        ).linear(p3.NearFlowerIntHead, p3.Launch4Head);
+    }
+
+    public Path PLaunch4ToSweepInt() {
+        return curve(
+            p3.Launch4,
             p3.SweepIntCtrl1,
             p3.SweepIntCtrl2,
-            p3.SweepIntCtrl3,
             p3.SweepInt
         ).tangent();
     }
-
-    public Path PSweepIntToCornerInt() {
-        return line(p3.SweepInt, p3.CornerInt).constant(p3.CornerIntHead);
+    public Path PSweepIntToLaunch5() {
+        return curve(
+                p3.SweepInt,
+                p3.Launch5Ctrl,
+                p3.Launch5
+        ).reverseTangent();
     }
-
-    public Path PCornerIntToLaunch4() {
-        return line(p3.CornerInt, p3.Launch4).linear(p3.CornerIntHead, p3.Launch4Head);
-    }
-
-    public Path PLaunch4ToPark() {
-        return line(p3.Launch4, p3.Park).constant(p3.ParkHead);
+    public Path PLaunch5ToPark() {
+        return curve(
+                p3.Launch5,
+                p3.ParkCtrl,
+                p3.Park
+        ).linear(p3.Launch5Head, p3.ParkHead);
     }
 }
