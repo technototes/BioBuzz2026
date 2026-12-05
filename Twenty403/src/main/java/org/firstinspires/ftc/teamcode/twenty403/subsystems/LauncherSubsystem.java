@@ -19,7 +19,7 @@ import org.firstinspires.ftc.teamcode.twenty403.Setup;
 @Configurable
 public class LauncherSubsystem implements Loggable, Subsystem {
 
-    public static double TARGET_MOTOR_VELOCITY = 1200;
+    public static double TARGET_MOTOR_VELOCITY = 1180;
     public static double WINDMILL_SPIN = -0.4;
     public static double REVERSE_WINDMILL = 0.4;
     public static double TARGET_WINDMILL = 40;
