@@ -75,10 +75,7 @@ public class JustDrivingTeleOp extends CommandOpMode {
             limelight.start();
         }
         // use only if useing Move foward auto that relys on just setting motor powers
-        CommandScheduler.scheduleForState(
-            new SequentialCommandGroup(HeadingHelper.RestorePreviousPosition(robot.follower)),
-            OpModeState.INIT
-        );
+        CommandScheduler.scheduleForState(robot.drivebaseSubsystem::restorePose, OpModeState.INIT);
 
         telemetry.addData(">", "Robot Ready.  Press Play.");
         telemetry.update();
