@@ -8,9 +8,9 @@ public class Setup {
     public static class Connected {
 
         public static boolean DRIVEBASE = true;
-        public static boolean LIMELIGHT = false;
-        public static boolean PINPOINT = false;
-        public static boolean OCTOQUAD = true;
+        public static boolean LIMELIGHT = true;
+        public static boolean PINPOINT = true;
+        public static boolean OCTOQUAD = false;
         public static boolean GIMBAL = true;
         public static boolean LAUNCHER = false;
     }
