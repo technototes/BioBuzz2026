@@ -21,8 +21,8 @@ dependencies {
     implementation 'androidx.appcompat:appcompat:1.2.0'
 
     // 16750/20403 external dependencies:
-    implementation 'com.pedropathing:revhub:3.0.1'
-    implementation 'com.pedropathing:tuning:1.0.1'
+    implementation 'com.pedropathing:revhub:3.0.2'
+    implementation 'com.pedropathing:tuning:1.0.3'
 
     // Sloth, because load times are awful
     implementation("dev.frozenmilk.sinister:Sloth:0.3.2")

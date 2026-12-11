@@ -63,7 +63,7 @@
     "- // z ": "Type check the scripts (BUG: It's typechecking node_modules too!)",
     "types": "tsc --noEmit -p tsconfig.json",
     "- //": "This is just a shortcut to launch the pedropath visualizer",
-    "pv": "NOT WORKING ON V3 (YET?): pedroviz",
+    "pv": "pedroviz ./.",
     "- // graph-": "",
     "- // graph1": "This generates class graphs for the various codebases. Paste it into https://mermaid.live to visualize",
     "- // graph2": "First build the java2umltext tool with './gradlew :java2umltext:build' (or bun build)",
@@ -82,19 +82,20 @@
   },
   "dependencies": {
     "@freik/containers": "^0.4.10",
+    "@freik/pedroviz": "^0.3.2",
     "@freik/typechk": "^0.10.0",
     "@freik/workspace": "^0.8.1",
     "@ianvs/prettier-plugin-sort-imports": "^4.7.1",
-    "lint-staged": "^17.6.0",
-    "prettier": "^3.9.9",
-    "prettier-plugin-java": "^2.11.0",
+    "lint-staged": "^17.6.3",
+    "prettier": "^3.10.1",
+    "prettier-plugin-java": "^2.12.0",
     "pretty-quick": "^4.2.2",
-    "simple-git": "^4.0.2",
+    "simple-git": "^4.1.0",
     "simple-git-hooks": "^2.14.0",
     "typescript": "^7.0.2"
   },
   "devDependencies": {
-    "@types/bun": "1.4.2"
+    "@types/bun": "1.4.5"
   },
   "simple-git-hooks": {
     "pre-commit": "bunx lint-staged"
