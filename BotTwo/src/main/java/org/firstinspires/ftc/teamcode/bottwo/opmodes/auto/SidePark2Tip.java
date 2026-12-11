@@ -42,13 +42,13 @@ public class SidePark2Tip extends CommandOpMode {
         CommandScheduler.scheduleForState(
             new SequentialCommandGroup(
                 new PedroPathCommand(robot.follower, p.DStartToLaunch1()),
-                new WaitCommand(1),
+                new WaitCommand(1.2),
                 a.Fire(robot),
                 new PedroPathCommand(robot.follower, p.DLaunch1ToGardenPreInt()).alongWith(
                     t.Intake(robot)
                 ),
                 new PedroPathCommand(robot.follower, p.DGardenPreIntToGardenInt()).withTimeout(2),
-                new WaitCommand(1.3),
+                new WaitCommand(.8),
                 new PedroPathCommand(robot.follower, p.DGardenIntToLaunch2()),
                 new WaitCommand(0.5),
                 a.Fire(robot),
@@ -58,8 +58,8 @@ public class SidePark2Tip extends CommandOpMode {
                 ),
                 new PedroPathCommand(robot.follower, p.DNearFlowerPreIntToNearFlowerInt())
                     .alongWith(t.Intake(robot))
-                    .withTimeout(1.5),
-                new WaitCommand(1.1),
+                    .withTimeout(1),
+                new WaitCommand(0.75),
 
                 new PedroPathCommand(robot.follower, p.DNearFlowerIntToLaunch3()),
                 new WaitCommand(0.5),
@@ -70,10 +70,10 @@ public class SidePark2Tip extends CommandOpMode {
                 new PedroPathCommand(
                     robot.follower,
                     p.DSideFlowerPreIntToSideFlowerInt()
-                ).withTimeout(1.5),
-                new WaitCommand(1.1),
+                ).withTimeout(1),
+                new WaitCommand(0.75),
                 new PedroPathCommand(robot.follower, p.DSideFlowerIntToLaunch3()),
-                new WaitCommand(0.3).alongWith(t.RampUp(robot)),
+                new WaitCommand(0.6).alongWith(t.RampUp(robot)),
                 a.Fire(robot),
                 new PedroPathCommand(robot.follower, p.DLaunch3ToSidePark()),
                 t.GateClose(robot),

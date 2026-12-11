@@ -19,10 +19,10 @@ public class IntakeSubsystem implements Loggable, Subsystem {
     public static double INTAKE_VELOCITY = .96;
 
     public static double REJECT_VELOCITY = -0.6;
-    public static double TRANSFER1_HOLD_VELOCITY = 0.55;
-    public static double TRANSFER2_HOLD_VELOCITY = 0.4;
-    public static double INTAKE_FEED_VELOCITY = 0.6;
-    public static double TRANSFER1_FEED_VELOCITY = .95;
+    public static double TRANSFER1_HOLD_VELOCITY = 0.63;
+    public static double TRANSFER2_HOLD_VELOCITY = 0.3;
+    public static double INTAKE_FEED_VELOCITY = 0.75;
+    public static double TRANSFER1_FEED_VELOCITY = 0.95;
     public static double TRANSFER2_FEED_VELOCITY = 0.96;
     public static double BLOCK_POSITION = 0.51;
     public static double REGURGITATE_VELOCITY = -0.7;

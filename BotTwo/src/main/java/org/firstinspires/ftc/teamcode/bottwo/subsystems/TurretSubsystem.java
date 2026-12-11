@@ -34,6 +34,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
     public static boolean turretSOTM = true;
     public static boolean velocitySOTM = false;
     public static boolean hoodSOTM = false;
+    public static boolean headingSOTM = false;
 
     public static Velocity previousVeloSOTM;
     private static ElapsedTime velocityTimer = new ElapsedTime();
@@ -44,18 +45,22 @@ public class TurretSubsystem implements Loggable, Subsystem {
     public static double TARGET_SWITCH_THRESHOLD = 72;
     public static double TURRET_CENTER = 0.5;
     public static double TURRET_MIN = 0.04;
-    public static double TURRET_MAX = 0.9;
+    public static double TURRET_MAX = 0.96;
 
     @Log.Number(name = "target servo Pos")
     public static double targetServoPos = 0;
 
-    public static double FLIGHT_TIME = 0.62;
+    public static double FLIGHT_TIME = 0.74;
+    public static double TWIST_CONSTANT = 0.1;
 
-    @Log.Number(name = "xvelo")
+    // @Log.Number(name = "xvelo")
     public static double xVelo = 0;
 
-    @Log.Number(name = "yvelo")
+    // @Log.Number(name = "yvelo")
     public static double yVelo = 0;
+
+    // @Log.Number(name = "twist")
+    public static double twist = 0;
 
     @Log.Number(name = "Robot Heading")
     public static double robotHead = 0;
@@ -66,10 +71,10 @@ public class TurretSubsystem implements Loggable, Subsystem {
     @Log.Number(name = "Target Velocity")
     public static double targetVelo = 0;
 
-    @Log.Number(name = "Current Velocity")
+    // @Log.Number(name = "Current Velocity")
     public static double currentVelo = 0;
 
-    @Log(name = "Target Pose")
+    //  @Log(name = "Target Pose")
     public static Pose targetPose = new Pose(0, 0);
 
     //@Log(name = "sotm targetPose")
@@ -88,13 +93,13 @@ public class TurretSubsystem implements Loggable, Subsystem {
     public static double HOOD_MAX = 0.5;
     public static double INCREASE = 15; // extremely jank increment and  decrement
 
-    @Log.Number(name = "hood calculated Pos")
+    // @Log.Number(name = "hood calculated Pos")
     public static double hoodTargetPos = 0.5;
 
     public static double actualTarget = 0; // target  for manual velocity tuning
     public static double launcherVelocity = 1500;
 
-    @Log.Number(name = "Auto Velocity")
+    //@Log.Number(name = "Auto Velocity")
     public static double autoVelocity = 2000;
 
     public static double HOOD_REGRESSION_A = -0.000211401; // 0.00000232206; // slope of hood regression
@@ -114,7 +119,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
     @Log.Number(name = "rawdistance")
     public static double distanceToTarget = 0; // distance to the hive we are aiming at in inches
 
-    @Log.Number(name = "SOTMdistance")
+    // @Log.Number(name = "SOTMdistance")
     public static double sotmDistanceToTarget = 0; // distance for sotm
 
     @Log.Number(name = "err")
@@ -201,14 +206,15 @@ public class TurretSubsystem implements Loggable, Subsystem {
         Pose targetPose = getTargetPose();
         Pose sotmTargetPose = getSotmTargetPose();
 
-        double x, y, robotHead, dx, dy, absoluteAngle, angle; //
+        double x, y, robotHead, dx, dy, absoluteAngle, angle, theta; //
 
         x = robot.follower.pose().x(); // sets x to robots current y position
         y = robot.follower.pose().y(); // sets y to robots current y position
+        theta = getTwist();
         robotHead = MathUtils.normalizeDeltaAngle(
             robot.follower.pose().heading(),
             AngleUnit.RADIANS
-        ); // sets robotHead to robot heading and normalizes to delta radians
+        );
 
         if (turretSOTM) {
             dx = sotmTargetPose.x() - x;
@@ -220,7 +226,11 @@ public class TurretSubsystem implements Loggable, Subsystem {
 
         absoluteAngle = Math.atan2(dy, dx); // in radians the target angle of the turret relative to the field
 
-        angle = absoluteAngle - robotHead; // still in radians.......
+        if (headingSOTM) {
+            angle = absoluteAngle - (robotHead + theta * TWIST_CONSTANT); // still in radians.......
+        } else {
+            angle = absoluteAngle - robotHead;
+        }
         return MathUtils.normalizeDeltaRadians(angle);
     }
 
@@ -435,6 +445,11 @@ public class TurretSubsystem implements Loggable, Subsystem {
     public double getYVelo() {
         yVelo = robot.follower.velocity().vy;
         return clamp(yVelo, -50, 50);
+    }
+
+    public double getTwist() {
+        twist = robot.follower.velocity().omega;
+        return clamp(twist, -10, 10);
     }
 
     /*
