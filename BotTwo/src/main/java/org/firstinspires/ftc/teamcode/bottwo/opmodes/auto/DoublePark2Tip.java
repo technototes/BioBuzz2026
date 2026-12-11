@@ -50,7 +50,7 @@ public class DoublePark2Tip extends CommandOpMode {
                     t.Intake(robot)
                 ),
                 new PedroPathCommand(robot.follower, p.DGardenPreIntToGardenInt()).withTimeout(1.4),
-                new WaitCommand(1),
+                new WaitCommand(.8),
                 new PedroPathCommand(robot.follower, p.DGardenIntToLaunch2()).alongWith(
                     t.Reject(robot)
                 ),
@@ -77,7 +77,7 @@ public class DoublePark2Tip extends CommandOpMode {
                 ).withTimeout(.9),
                 new WaitCommand(0.75),
                 new PedroPathCommand(robot.follower, p.DSideFlowerIntToLaunch3()),
-                new WaitCommand(0.2).alongWith(t.RampUp(robot)),
+                new WaitCommand(0.5).alongWith(t.RampUp(robot)),
                 a.Fire(robot),
                 new PedroPathCommand(robot.follower, p.DLaunch3ToSidePark()),
                 t.GateClose(robot),
