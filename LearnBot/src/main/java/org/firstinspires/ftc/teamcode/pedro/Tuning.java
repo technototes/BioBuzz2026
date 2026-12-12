@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.learnbot.pedro;
+package org.firstinspires.ftc.teamcode.pedro;
 
 import com.pedropathing.algorithm.Foresight;
 import com.pedropathing.revhub.drivetrains.Mecanum;
@@ -7,11 +7,11 @@ import com.pedropathing.revhub.localizers.PinpointLocalizer;
 import com.pedropathing.tuning.autotune.Procedure;
 import com.pedropathing.tuning.autotune.Tuner;
 import org.firstinspires.ftc.teamcode.learnbot.components.PedroDrivebase;
-import org.firstinspires.ftc.teamcode.learnbot.pedro.procedures.ForesightTuner;
-import org.firstinspires.ftc.teamcode.learnbot.pedro.procedures.MecanumTuner;
-import org.firstinspires.ftc.teamcode.learnbot.pedro.procedures.OctoQuadTuner;
-import org.firstinspires.ftc.teamcode.learnbot.pedro.procedures.PinpointTuner;
-import org.firstinspires.ftc.teamcode.learnbot.pedro.procedures.Tests;
+import org.firstinspires.ftc.teamcode.pedro.procedures.ForesightTuner;
+import org.firstinspires.ftc.teamcode.pedro.procedures.MecanumTuner;
+import org.firstinspires.ftc.teamcode.pedro.procedures.OctoQuadTuner;
+import org.firstinspires.ftc.teamcode.pedro.procedures.PinpointTuner;
+import org.firstinspires.ftc.teamcode.pedro.procedures.Tests;
 
 public class Tuning {
 

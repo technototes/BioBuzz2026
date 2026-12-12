@@ -10,6 +10,7 @@ import com.technototes.library.logger.Log;
 import com.technototes.library.logger.Loggable;
 import com.technototes.library.subsystem.Subsystem;
 import com.technototes.library.subsystem.TargetAcquisition;
+import java.util.List;
 import java.util.Locale;
 
 @Configurable
@@ -42,6 +43,7 @@ public class TargetSubsystem implements Subsystem, Loggable, TargetAcquisition {
 
     public Limelight3A limelight;
     private LLResult result;
+    private int totalSeen = 0;
     private TargetInfo rotatedResult;
 
     // Currently, the camera orientation is:
@@ -122,12 +124,13 @@ public class TargetSubsystem implements Subsystem, Loggable, TargetAcquisition {
         if (result == null || !result.isValid()) {
             return null;
         }
-        for (LLResultTypes.FiducialResult f : result.getFiducialResults()) {
-            if (f.getFiducialId() == 20) {
+        List<LLResultTypes.FiducialResult> results = result.getFiducialResults();
+        totalSeen = 0;
+        for (LLResultTypes.FiducialResult f : results) {
+            if (f.getFiducialId() >= 30 && f.getFiducialId() <= 45) {
                 rotatedResult = new TargetInfo(f);
-                break;
+                totalSeen++;
             }
-            // Testing: We're ignoring target 24, and only look for target 20 (blue, not red)
         }
         return rotatedResult;
     }
@@ -167,12 +170,13 @@ public class TargetSubsystem implements Subsystem, Loggable, TargetAcquisition {
     private String resString() {
         return String.format(
             Locale.ENGLISH,
-            "X: %.2f(%.2f), Y: %.2f(%.2f), A: %.2f",
+            "X:%.1f(%.1f), Y:%.1f(%.1f), A:%.2f (#%d)",
             rotatedResult.x,
             result.getTx(),
             rotatedResult.y,
             result.getTy(),
-            result.getTa()
+            result.getTa(),
+            totalSeen
         );
     }
 

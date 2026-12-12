@@ -59,6 +59,9 @@ public class PedroDrivebase {
         public static double NORMAL_TURN = 0.5;
         public static double TURBO_TURN = 1.0;
 
+        // This tunes target-based rotation:
+        public static double ROTATION_MULTIPLIER = 4.0;
+
         public static double STICK_DEAD_ZONE = 0.05;
 
         /**** Stuff for the PedroPathing follower ****/
@@ -139,11 +142,23 @@ public class PedroDrivebase {
         });
 
         public static Follower create(HardwareMap h) {
-            return new Follower(
-                new PinpointLocalizer(h, pinpointConfig),
-                new Mecanum(h, drivetrainConfig),
-                new Foresight(foresightConfig)
-            );
+            if (Setup.Connected.PINPOINT) {
+                return new Follower(
+                    new PinpointLocalizer(h, pinpointConfig),
+                    new Mecanum(h, drivetrainConfig),
+                    new Foresight(foresightConfig)
+                );
+            } else if (Setup.Connected.OCTOQUAD) {
+                return new Follower(
+                    new OctoQuadLocalizer(h, octoQuadConfig),
+                    new Mecanum(h, drivetrainConfig),
+                    new Foresight(foresightConfig)
+                );
+            } else {
+                throw new IllegalStateException(
+                    "You need to have a localizer enabled for Pedro Pathing"
+                );
+            }
         }
     }
 
@@ -348,9 +363,7 @@ public class PedroDrivebase {
     protected static Follower follower = null;
 
     public static Follower createFollower(HardwareMap hardwareMap) {
-        if (follower == null) {
-            follower = Config.create(hardwareMap);
-        }
+        follower = Config.create(hardwareMap);
         return follower;
     }
 
@@ -416,7 +429,7 @@ public class PedroDrivebase {
             Tangential, // Aim toward the translational direction
             Bidirectional, // Tangential, but turns forward *or backward*, whichever is closest
             Vision, // Use Vision to find the target & aim toward it
-            Target_NYI, // The controller is used to specify a desired heading
+            Target, // The controller is used to specify a desired heading
             None,
         }
 
@@ -449,14 +462,14 @@ public class PedroDrivebase {
         public static double WIND_UP_LIMIT = HalfPi * 0.05;
 
         // These are here to let me change the PIDF on they fly, rather than forcing me to constantly
-        // restart the opmode.
+        // restart the opmode. I'm not sure they're necessary with Panels.
         private double P = 0;
         private double I = 0;
         private double D = 0;
         private double F = 0;
 
+        // This is used for *just* rotation, and nothing else (snap, target heading, etc...)
         private PIDFController turningPIDController = new PIDFController(turningPIDValues);
-        private boolean turnPidStarted = false;
 
         public double RotationTransform(double r) {
             // This gives you more sensitivity at the low end:
@@ -465,11 +478,13 @@ public class PedroDrivebase {
         }
 
         // The offset heading for field-relative controls
-        double headingOffsetRadians;
+        double headingOffset;
+
         double targetHeading;
-        double directedHeading; // used for Target-based rotation mode
-        ElapsedTime lastReading; // also used for Target-based rotation mode
         double curHeading;
+
+        double prevRotation = 0;
+        ElapsedTime lastStickReading; // Used for Target-based rotation mode
 
         // used to keep the directions straight
         Alliance alliance;
@@ -477,7 +492,7 @@ public class PedroDrivebase {
         // Used to keep track of the previous drive style when using the "StayPut" operation
         private DrivingStyle prevDriveStyle;
 
-        public double[] snapRadians;
+        public double[] snapAngles;
 
         DrivingStyle driveStyle;
 
@@ -508,10 +523,8 @@ public class PedroDrivebase {
             return alliance == Alliance.BLUE ? Math.PI : 0;
         }
 
-        private double GetHeadingOffsetRadians() {
-            return driveStyle.perspective == DrivingPerspective.FieldCentric
-                ? headingOffsetRadians
-                : 0;
+        private double GetHeadingOffset() {
+            return driveStyle.perspective == DrivingPerspective.FieldCentric ? headingOffset : 0;
         }
 
         public Component(Follower f, TargetAcquisition viz, Alliance all) {
@@ -520,18 +533,17 @@ public class PedroDrivebase {
             follower = f;
             targetAcquisition = viz;
             alliance = all;
-            headingOffsetRadians = BaseHeadingOffset();
+            headingOffset = BaseHeadingOffset();
             holdPose = null;
             forward = 0;
             strafe = 0;
             rotation = 0;
             targetHeading = 0;
             driveStyle = new DrivingStyle();
-            directedHeading = Double.NaN;
-            lastReading = new ElapsedTime();
+            lastStickReading = new ElapsedTime();
             // Snap to these angles
             // You need the final point there for "wrap-around" to work properly
-            snapRadians = new double[] { -Math.PI, -HalfPi, 0, HalfPi, Math.PI };
+            snapAngles = new double[] { -Math.PI, -HalfPi, 0, HalfPi, Math.PI };
             SetFieldCentricMode();
             SetFreeDriving();
             SetNormalSpeed();
@@ -558,7 +570,7 @@ public class PedroDrivebase {
 
         // Methods to bind to buttons (Commands)
         public void ResetGyro() {
-            headingOffsetRadians = MathUtils.normalizeRadians(
+            headingOffset = MathUtils.normalizeRadians(
                 follower.pose().heading() + BaseHeadingOffset()
             );
         }
@@ -600,10 +612,16 @@ public class PedroDrivebase {
                 // If we're transitioning to a Rotational hold, just set the pos in the holdPose
                 holdPose = follower.pose();
             }
-            if (r == RotationMode.Target_NYI) {
-                directedHeading = Double.NaN;
+            if (r == RotationMode.Target && pr != r) {
+                // If we're switching into target heading mode,
+                // set the current heading as the target heading and
+                // reset the timer
+                targetHeading = follower.pose().heading() - GetHeadingOffset();
+                prevRotation = 0;
+                lastStickReading.reset();
             }
-            turnPidStarted = false;
+            // Reset the turn PID controller, just to be safe
+            turningPIDController.reset();
         }
 
         public void SetFreeDriving() {
@@ -616,18 +634,18 @@ public class PedroDrivebase {
 
         // The list of rotation points (in degrees) you want to snap to
         public void SetSnapRotation(double... degrees) {
-            snapRadians = new double[degrees.length + 1];
+            snapAngles = new double[degrees.length + 1];
             double lowest = TwoPi;
             for (int i = 0; i < degrees.length; i++) {
-                snapRadians[i] = MathUtils.normalizeDeltaRadians(Math.toRadians(degrees[i]));
-                if (snapRadians[i] < lowest) {
-                    lowest = snapRadians[i];
+                snapAngles[i] = MathUtils.normalizeDeltaRadians(Math.toRadians(degrees[i]));
+                if (snapAngles[i] < lowest) {
+                    lowest = snapAngles[i];
                 }
             }
             // For wrap-around to work properly, we'll add the first location, but past the wrap-around
             // point of the circle. So, if you want to snap to 15 and -170, we'll append 190 so that 175
             // will wind up going to 190 (which then normalizes back to -170). Neat, huh?
-            snapRadians[degrees.length] = lowest + TwoPi;
+            snapAngles[degrees.length] = lowest + TwoPi;
             SwitchDrivingMode(GetTranslationMode(), RotationMode.Snap);
         }
 
@@ -678,7 +696,7 @@ public class PedroDrivebase {
 
         // This, when well tuned, should allow the driver to ignore minor bot-bumps and the like.
         public void SetTargetBasedRotation() {
-            driveStyle.rotation = RotationMode.Target_NYI;
+            SwitchDrivingMode(GetTranslationMode(), RotationMode.Target);
         }
 
         // This, when well tuned, should allow the programmers to ignore frictional differences between
@@ -765,7 +783,7 @@ public class PedroDrivebase {
                     botCentric = true;
                 }
             }
-            ShowDriveVectors(forward, strafe, rot, GetHeadingOffsetRadians());
+            ShowDriveVectors(forward, strafe, rot, GetHeadingOffset());
             DrivePowers p = botCentric
                 ? new DrivePowers(forward, strafe, rot)
                 : ManualDrive.fieldCentric(forward, strafe, rot, curHeading);
@@ -777,28 +795,45 @@ public class PedroDrivebase {
             // Negative, because pushing left is negative, but that is a positive change in Pedro's
             // coordinate system.
             curHeading = MathUtils.normalizeDeltaRadians(
-                follower.pose().heading() - GetHeadingOffsetRadians()
+                follower.pose().heading() - GetHeadingOffset()
             );
             switch (driveStyle.rotation) {
-                case Target_NYI:
-                // The controller is used to specify a desired heading: NYI
-                // To implement this, we need to know a "degrees/sec" change for each speed.
-                // From basic observations: slow: 90 deg/sec; normal: 180 deg/sec, fast: 300 deg/sec
-                // Once we have that, we need to have a timer between updates, as well as a decent
-                // PIDF for the heading, so that we can get to the desired location quickly
-                // and accurately. If the rotation stick goes to zero, we probably just hold the
-                // current location.
+                case Target:
+                    // The controller is used to specify a desired heading: NYI
+                    // To implement this, we need to know a "degrees/sec" change for each speed.
+                    // From basic observations: slow: 90 deg/sec; normal: 180 deg/sec, fast: 300 deg/sec
+                    // Once we have that, we need to have a timer between updates, as well as a decent
+                    // PIDF for the heading, so that we can get to the desired location quickly
+                    // and accurately. If the rotation stick goes to zero, we probably just hold the
+                    // current location.
+                    if (rotation == 0) {
+                        if (prevRotation != 0) {
+                            targetHeading = curHeading;
+                        }
+                    } else {
+                        // Make sure we're not dividing my zero
+                        double seconds = Math.max(lastStickReading.seconds(), 0.001);
+                        double delta =
+                            rotation *
+                            driveStyle.rotationSpeed *
+                            seconds *
+                            Config.ROTATION_MULTIPLIER;
+                        targetHeading += delta;
+                    }
+                    prevRotation = rotation;
+                    lastStickReading.reset();
+                    break;
                 case Free:
                     return RotationTransform(rotation);
                 case Snap:
                     // Angle-focused driving styles override target-based driving mode
-                    targetHeading = MathUtils.closestTo(curHeading, snapRadians);
+                    targetHeading = MathUtils.closestTo(curHeading, snapAngles);
                     break;
                 case Hold:
                     // Hold the current heading
                     if (driveStyle.translation != TranslationMode.Hold && holdPose != null) {
                         targetHeading = MathUtils.normalizeDeltaRadians(
-                            holdPose.heading() - GetHeadingOffsetRadians()
+                            holdPose.heading() - GetHeadingOffset()
                         );
                     } else {
                         // This is weird: We have a rotational hold, but not a translational hold, and
@@ -857,10 +892,6 @@ public class PedroDrivebase {
                     return 0;
             }
             // Use the turn PID controller to get to the target heading
-            if (!turnPidStarted) {
-                turningPIDController.reset();
-                turnPidStarted = true;
-            }
             if (
                 Math.abs(MathUtils.normalizeDeltaRadians(targetHeading - curHeading)) >
                 WIND_UP_LIMIT
@@ -892,47 +923,47 @@ public class PedroDrivebase {
         public static String drvLoc = "";
 
         private void ShowDriveInfo() {
-            switch (driveStyle.rotation) {
-                case Target_NYI:
-                    drvMode = "rTgt";
-                    break;
-                case Free:
-                    drvMode = "rFre";
-                    break;
-                case Snap:
-                    drvMode = "rSnp";
-                    break;
-                case Hold:
-                    drvMode = "rHld";
-                    break;
-                case Tangential:
-                    drvMode = "rTan";
-                    break;
-                case Bidirectional:
-                    drvMode = "rBid";
-                    break;
-                case Vision:
-                    drvMode = "rViz";
-                    break;
-                default:
-                    drvMode = "rUnk";
-                    break;
-            }
             switch (driveStyle.translation) {
                 case Free:
-                    drvMode += "xFre";
+                    drvMode = "xFre";
                     break;
                 case Square:
-                    drvMode += "xSqu";
+                    drvMode = "xSqu";
                     break;
                 case Hold:
-                    drvMode += "xHld";
+                    drvMode = "xHld";
                     break;
                 case Vision:
-                    drvMode += "xViz";
+                    drvMode = "xViz";
                     break;
                 default:
-                    drvMode += "xUnk";
+                    drvMode = "xUnk";
+                    break;
+            }
+            switch (driveStyle.rotation) {
+                case Target:
+                    drvMode += "rTgt";
+                    break;
+                case Free:
+                    drvMode += "rFre";
+                    break;
+                case Snap:
+                    drvMode += "rSnp";
+                    break;
+                case Hold:
+                    drvMode += "rHld";
+                    break;
+                case Tangential:
+                    drvMode += "rTan";
+                    break;
+                case Bidirectional:
+                    drvMode += "rBid";
+                    break;
+                case Vision:
+                    drvMode += "rViz";
+                    break;
+                default:
+                    drvMode += "rUnk";
                     break;
             }
             switch (driveStyle.perspective) {

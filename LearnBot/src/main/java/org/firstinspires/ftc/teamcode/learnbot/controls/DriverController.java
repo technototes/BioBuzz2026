@@ -86,7 +86,7 @@ public class DriverController implements Loggable {
                 robot.drivebase::SetSnapRotation,
                 robot.drivebase::SetBidirectionalRotation,
                 robot.drivebase::SetVisionRotation,
-                // robot.drivebase::SetTargetBasedRotation,
+                robot.drivebase::SetTargetBasedRotation,
                 robot.drivebase::SetFreeRotation
             );
 
