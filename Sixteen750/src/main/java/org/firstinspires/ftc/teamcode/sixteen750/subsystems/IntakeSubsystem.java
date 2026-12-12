@@ -31,6 +31,10 @@ public class IntakeSubsystem implements Loggable, Subsystem {
     public static double RAMP_UP_POS = 0.3;
     public static double RAMP_DOWN_POS = 0.965;
 
+    public static boolean hasFourBalls = false;
+
+    public static boolean hasLaunched = false;
+
     @Log.Number(name = "transfer1 current")
     public static double transferCurrent1 = 0.0;
 
@@ -154,6 +158,14 @@ public class IntakeSubsystem implements Loggable, Subsystem {
     private void setRampPosition(double pos) {
         if (hasHardware) {
             _ramp.setPosition(pos);
+        }
+    }
+
+    // to do : check if has launched
+
+    private void isFull(boolean hasFourBalls) {
+        if (hasHardware) {
+            setIntakePower(REJECT_VELOCITY);
         }
     }
 }
