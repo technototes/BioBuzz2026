@@ -54,7 +54,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
     public static double TWIST_CONSTANT = 0.1;
 
     public static double EXIT_LATENCY = 0.07; // s: feed -> ball leaves launcher
-    public static double FLIGHT_TIME_REF = 0.74; // s at 36 in (this is your old FLIGHT_TIME)
+    public static double FLIGHT_TIME_REF = 0.72; // s at 36 in (this is your old FLIGHT_TIME)
     public static double FLIGHT_TIME_SLOPE = 0.0; // s per inch away from 36 in. 0 = old behavior
     public static double ACCEL_GAIN = 0.0; // 0 = acceleration OFF
     public static double VEL_CLAMP = 70; // in/s, clamps speed MAGNITUDE (not per-axis)
@@ -184,6 +184,8 @@ public class TurretSubsystem implements Loggable, Subsystem {
     public TurretSubsystem(Hardware h, Robot r) {
         hasHardware = Setup.Connected.TURRETSUBSYSTEM;
         robot = r;
+        previousVeloSOTM = null;
+        acceleration = null;
         // Do stuff in here
         if (hasHardware) {
             hardware = h;
@@ -334,38 +336,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
 
     // gets our predicted pose by shifting the hive target by our velocity multiplied times our flight time (might have to make flight time a function we will see)
     public Pose getSotmTargetPose() {
-        double Y, dx, dy;
-        Pose sotmTargetPose;
-
-        Y = robot.follower.pose().y();
-        dx = getXVelo() + acceleration.vx * ejectiontime;
-        dy = getYVelo() + acceleration.vy * ejectiontime;
-
-        Pose targetPose;
-        if (Y < TARGET_SWITCH_THRESHOLD) {
-            targetPose = HIVE_TARGET1;
-        } else {
-            targetPose = HIVE_TARGET2;
-        }
-
-        sotmTargetPose = new Pose(
-            targetPose.x() - dx * FLIGHT_TIME,
-            targetPose.y() - dy * FLIGHT_TIME
-        );
-        /*
-        if (Y < TARGET_SWITCH_THRESHOLD) {
-            sotmTargetPose = new Pose(
-                HIVE_TARGET1.x() - dx * FLIGHT_TIME,
-                HIVE_TARGET1.y() - dy * FLIGHT_TIME
-            );
-        } else {
-            sotmTargetPose = new Pose(
-                HIVE_TARGET2.x() - dx * FLIGHT_TIME,
-                HIVE_TARGET2.y() - dy * FLIGHT_TIME
-            );
-        }
-*/
-        return sotmTargetPose;
+        return sotmTargetPose; // now built in updateSotm()
     }
 
     // takes our final turret angle does some math and returns a value in servo position aka 0-1
@@ -429,6 +400,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
     @Override
     public void periodic() {
         updateAcceleration(true);
+        updateSotm();
         targetServoPos = getTurretPos();
         targetPose = getTargetPose();
         robotHead = robot.follower.pose().heading();
