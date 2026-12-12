@@ -70,10 +70,10 @@ public class TurretSubsystem implements Loggable, Subsystem {
     private double lastTurretAngle = 0,
         turretRate = 0;
 
-    // @Log.Number(name = "xvelo")
+    @Log.Number(name = "xvelo")
     public static double xVelo = 0;
 
-    // @Log.Number(name = "yvelo")
+    @Log.Number(name = "yvelo")
     public static double yVelo = 0;
 
     // @Log.Number(name = "twist")
