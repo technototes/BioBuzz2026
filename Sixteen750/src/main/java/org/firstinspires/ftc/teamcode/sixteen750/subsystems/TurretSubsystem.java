@@ -53,6 +53,23 @@ public class TurretSubsystem implements Loggable, Subsystem {
     public static double FLIGHT_TIME = 0.74;
     public static double TWIST_CONSTANT = 0.1;
 
+    public static double EXIT_LATENCY = 0.07; // s: feed -> ball leaves launcher
+    public static double FLIGHT_TIME_REF = 0.74; // s at 36 in (this is your old FLIGHT_TIME)
+    public static double FLIGHT_TIME_SLOPE = 0.0; // s per inch away from 36 in. 0 = old behavior
+    public static double ACCEL_GAIN = 0.0; // 0 = acceleration OFF
+    public static double VEL_CLAMP = 70; // in/s, clamps speed MAGNITUDE (not per-axis)
+    public static double TURRET_PIVOT_X = 0; // in, turret pivot vs odometry pose ref (+x fwd)
+    public static double TURRET_PIVOT_Y = 0; // in, (+y left)
+    public static double TURRET_RANGE_RAD = 2 * Math.PI; // turret rad covered by servo 0..1 (VERIFY!)
+    public static double TURRET_LAG = 0.0; // s: servo lag; leads command by aimRate * lag
+    public static int SOTM_ITERS = 3;
+
+    private final ElapsedTime sotmTimer = new ElapsedTime();
+    private double launcherX, launcherY; // predicted launcher position at ball exit
+    private double turretAngleSotm = 0; // final turret angle (rad, robot-relative)
+    private double lastTurretAngle = 0,
+        turretRate = 0;
+
     // @Log.Number(name = "xvelo")
     public static double xVelo = 0;
 
@@ -201,40 +218,77 @@ public class TurretSubsystem implements Loggable, Subsystem {
         setVelocityTarget(launcherVelocity);
     }
 
-    // returns the turret angle in radians relative to the robot
-    public double getTurretAngle() {
-        Pose targetPose = getTargetPose();
-        Pose sotmTargetPose = getSotmTargetPose();
-
-        double x, y, robotHead, dx, dy, absoluteAngle, angle, theta; //
-
-        x = robot.follower.pose().x(); // sets x to robots current y position
-        y = robot.follower.pose().y(); // sets y to robots current y position
-        theta = getTwist();
-        robotHead = MathUtils.normalizeDeltaAngle(
-            robot.follower.pose().heading(),
-            AngleUnit.RADIANS
-        );
-
-        if (turretSOTM) {
-            dx = sotmTargetPose.x() - x;
-            dy = sotmTargetPose.y() - y;
-        } else {
-            dx = targetPose.x() - x; // differ    ence between target x and robot x
-            dy = targetPose.y() - y; // difference between target y and robot y
-        }
-
-        absoluteAngle = Math.atan2(dy, dx); // in radians the target angle of the turret relative to the field
-
-        if (headingSOTM) {
-            angle = absoluteAngle - (robotHead + theta * TWIST_CONSTANT); // still in radians.......
-        } else {
-            angle = absoluteAngle - robotHead;
-        }
-        return MathUtils.normalizeDeltaRadians(angle);
+    private double flightTime(double dist) {
+        return FLIGHT_TIME_REF + FLIGHT_TIME_SLOPE * (dist - 36);
     }
 
-    //returns the distance from the selected hive target in inches
+    /** Call once per loop, first thing in periodic(). Computes everything SOTM needs. */
+    public void updateSotm() {
+        double dt = Math.max(sotmTimer.seconds(), 1e-3);
+        sotmTimer.reset();
+
+        Pose pose = robot.follower.pose();
+        Velocity v = robot.follower.velocity();
+
+        // Clamp speed magnitude (per-axis clamping bends the direction of the lead on diagonals)
+        double vx = v.vx,
+            vy = v.vy;
+        double speed = Math.hypot(vx, vy);
+        if (speed > VEL_CLAMP) {
+            vx *= VEL_CLAMP / speed;
+            vy *= VEL_CLAMP / speed;
+        }
+        double omega = clamp(v.omega, -10, 10);
+
+        double ax = acceleration == null ? 0 : acceleration.vx * ACCEL_GAIN;
+        double ay = acceleration == null ? 0 : acceleration.vy * ACCEL_GAIN;
+
+        // --- predict robot state at the moment the ball EXITS ---
+        double L = EXIT_LATENCY;
+        double ph = pose.heading() + omega * L;
+        double c = Math.cos(ph),
+            s = Math.sin(ph);
+        double rx = TURRET_PIVOT_X * c - TURRET_PIVOT_Y * s; // pivot offset in field frame
+        double ry = TURRET_PIVOT_X * s + TURRET_PIVOT_Y * c;
+
+        launcherX = pose.x() + vx * L + 0.5 * ax * L * L + rx;
+        launcherY = pose.y() + vy * L + 0.5 * ay * L * L + ry;
+        double lvx = vx + ax * L - omega * ry; // launcher velocity includes spin (omega x r)
+        double lvy = vy + ay * L + omega * rx;
+
+        // --- iterate: shifted target changes distance, which changes flight time ---
+        Pose target = getTargetPose();
+        double tx = target.x(),
+            ty = target.y();
+        double dist = Math.hypot(tx - launcherX, ty - launcherY);
+        for (int i = 0; i < SOTM_ITERS; i++) {
+            double t = flightTime(dist);
+            tx = target.x() - lvx * t;
+            ty = target.y() - lvy * t;
+            dist = Math.hypot(tx - launcherX, ty - launcherY);
+        }
+        sotmTargetPose = new Pose(tx, ty);
+
+        // --- turret angle (robot-relative) using the PREDICTED heading ---
+        double absAim = Math.atan2(ty - launcherY, tx - launcherX);
+        double angle = MathUtils.normalizeDeltaRadians(absAim - ph);
+
+        // servo lag lead: servos have no velocity control, so command slightly ahead of the aim
+        double rawRate = MathUtils.normalizeDeltaRadians(angle - lastTurretAngle) / dt;
+        turretRate += 0.3 * (rawRate - turretRate);
+        lastTurretAngle = angle;
+        turretAngleSotm = MathUtils.normalizeDeltaRadians(angle + turretRate * TURRET_LAG);
+    }
+
+    // returns the turret angle in radians relative to the robot
+    public double getTurretAngle() {
+        if (turretSOTM) return turretAngleSotm;
+        Pose pose = robot.follower.pose();
+        Pose t = getTargetPose();
+        double abs = Math.atan2(t.y() - pose.y(), t.x() - pose.x());
+        return MathUtils.normalizeDeltaRadians(abs - pose.heading());
+    }
+
     public double getDistance() {
         Pose robotPose = robot.follower.pose();
         Pose targetPose = getTargetPose();
@@ -244,14 +298,10 @@ public class TurretSubsystem implements Loggable, Subsystem {
         return clamp(Distance, 24, 48);
     }
 
-    //returns the distance from the sotm target made the clamp slightly bigger cause why not ig
+    // virtual distance from the predicted LAUNCHER position (not the robot center)
     public double getSotmDistance() {
-        Pose robotPose = robot.follower.pose();
-        Pose sotmTargetPose = getSotmTargetPose();
-
-        double sotmDistance = robotPose.distance(sotmTargetPose);
-
-        return clamp(sotmDistance, 24, 48);
+        double d = Math.hypot(sotmTargetPose.x() - launcherX, sotmTargetPose.y() - launcherY);
+        return clamp(d, 24, 48);
     }
 
     // increment ignore how sus this implementation is btw
@@ -320,9 +370,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
 
     // takes our final turret angle does some math and returns a value in servo position aka 0-1
     public double getTurretPos() {
-        double angle = getTurretAngle();
-        double servoPos = TURRET_CENTER + angle / (2 * Math.PI);
-
+        double servoPos = TURRET_CENTER + getTurretAngle() / TURRET_RANGE_RAD;
         return clamp(servoPos, TURRET_MIN, TURRET_MAX);
     }
 

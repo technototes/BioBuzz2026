@@ -32,17 +32,6 @@ public class LimelightSubsystem implements Loggable, Subsystem {
 
     private static ElapsedTime Time = new ElapsedTime();
 
-    Gamepad gamepad;
-    public static double RumbleDistScalar = 110; // fyi this is inverted from whatd youd expect bigger makes it scale less agressively right now it should roughly double from the nearest we can see the april tag to the farthest spot in the far zone
-
-    public static double RumbleDistScalarOffset = 32;
-
-    @Log.Number(name = "RFieldHeadingToTag")
-    public static double RFieldHeadingToTag;
-
-    @Log.Number(name = "BFieldHeadingToTag")
-    public static double BFieldHeadingToTag;
-
     @Log.Number(name = "LLY angle")
     public static double Yangle = 0.0;
 
@@ -60,35 +49,22 @@ public class LimelightSubsystem implements Loggable, Subsystem {
     @Log.Number(name = "Velocity")
     public static double Velocity = 0;
 
-    @Log.Number(name = "SotmDistance")
-    public static double SotmDistance;
-
     public double LastDistance = 0;
     public double LastTime = 0;
     public double deltaTime = 0;
     public double deltaDistance = 0;
     public static double FLIGHT_TIME = 500; // in milliseconds
     public double PredictedDistance = 0;
-    public double LastPredictedDistance = 0;
-
-    public static int dur;
-    public static double DurationConstant = 80;
-
-    public static double BHeadingOffset = 2.2;
-    public static double RHeadingOffset = -2.2;
 
     @Log(name = "new data")
     public static boolean new_result;
 
     public boolean startup_done;
 
-    public static double SIGN = 1.0;
     public static double DISTANCE_FROM_LIMELIGHT_TO_APRILTAG_VERTICALLY = 19.15;
-    public static double CAMERA_TO_CENTER_OF_ROBOT = 7.2;
-    public static double EXTRA_OFFSET = -3;
+
     public static double LL_DISTANCE_OFFSET = 2.62; // RawDistance offset forwards and backwards from the center of the ll lense the center of robot
     public static double LIMELIGHT_ANGLE = 26.51;
-    public static Pose botPose;
     public static Limelight3A limelight;
     LLResult result;
     Alliance alliance;
@@ -161,24 +137,6 @@ public class LimelightSubsystem implements Loggable, Subsystem {
     }
 
     //RawDistance = DISTANCE_FROM_LIMELIGHT_TO_APRILTAG/arctan(result.getTx())
-
-    public void selectPipeline(int pipelineIndex) {
-        limelight.pipelineSwitch(pipelineIndex);
-    }
-
-    public double getLimelightRotation() {
-        if (getLatestResult()) {
-            return SIGN * Xangle;
-        } else {
-            return 0;
-        }
-        //its y-angle because we flipped the camera, we might need to invert the axis
-        // if it start turning away from the apriltag
-    }
-
-    public double getTX() {
-        return Xangle;
-    }
 
     public void LimelightStartup() {
         limelight.setPollRateHz(100);
@@ -253,36 +211,6 @@ public class LimelightSubsystem implements Loggable, Subsystem {
         }
         return PredictedDistance;
     }
-
-    public void setGamepad(Gamepad g) {
-        gamepad = g;
-    }
-
-    public void setRumble() {
-        DurationConstant = 80;
-    }
-
-    public void setRumbleOff() {
-        DurationConstant = 1;
-    }
-
-    /*public void setduration() {
-        if (DurationConstant == 80) {
-            dur = (int) (DurationConstant / (Math.abs(Xangle)
-                + (2.7* (RawDistance - 1 + RumbleDistScalarOffset) / RumbleDistScalar)));
-        }
-            else {
-                dur = (int) (DurationConstant / (Math.abs(Xangle)
-                    - (2.7* (RawDistance - 1 + RumbleDistScalarOffset) / RumbleDistScalar)));
-            }
-
-    }
-    public void vibrate() {
-        if (Xangle > -10 && Xangle < 10 && Xangle != 0) ;
-        if (gamepad != null && dur != 0) {
-            gamepad.rumble(800/dur);
-        }
-    }*/
 
     @Override
     public void periodic() {
