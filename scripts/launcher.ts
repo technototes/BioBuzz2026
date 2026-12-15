@@ -1,3 +1,5 @@
+// AI Generated
+
 // Launcher (flywheel) PID tuning from the PC. Talks to LauncherTuner.java on the robot.
 //
 //   bun run launcher run [--min 1100 --max 1300 --period 5] [--p .. --i .. --d .. --kv .. --kd ..]

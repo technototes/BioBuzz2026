@@ -19,9 +19,9 @@ all the files the current student is editing.
 
 ### `motors`, `launcher`, `turret`
 
-PC-side tools for driving motors and running the flywheel and turret experiments
-on the 16750 robot without the Driver Station. See
-[doc/experiments.md](../doc/experiments.md).
+AI Generated PC-side tools for driving motors and running the flywheel and
+turret experiments on the 16750 robot without the Driver Station. See
+[doc/experiments.md](../doc/experiments.md) for AI's explanation.
 
 ### `flip`
 

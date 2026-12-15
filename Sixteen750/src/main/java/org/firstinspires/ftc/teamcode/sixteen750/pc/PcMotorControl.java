@@ -1,3 +1,5 @@
+// AI Generated
+
 package org.firstinspires.ftc.teamcode.sixteen750.pc;
 
 import android.content.Context;
@@ -213,8 +215,9 @@ public class PcMotorControl extends OpMode {
     }
 
     /** /pcmotor/set?launcher=v1500&intake=p0.6  (v = ticks/sec, p = power). force=1 takes over. */
-    private static NanoHTTPD.Response set(Map<String, List<String>> params)
-        throws InterruptedException {
+    private static NanoHTTPD.Response set(
+        Map<String, List<String>> params
+    ) throws InterruptedException {
         boolean force = params.containsKey("force");
         String err = ensureRunning(force);
         if (err != null) {
