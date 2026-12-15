@@ -1,3 +1,5 @@
+### AI Generated
+
 # 16750 launcher PID: every change and why
 
 This is every change to the launcher's velocity controller gains on `main`, from

@@ -1,3 +1,5 @@
+// AI Generated
+
 // Turret sweep experiment from the PC. Talks to TurretSweep.java on the robot.
 //
 //   bun run turret [--period 4] [--min 0.04 --max 0.9] [--for 30] [--force] [--host 192.168.43.1]
