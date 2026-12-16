@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.sixteen750.subsystems;
 import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.util.MovingStatistics;
 import com.technototes.library.command.CommandScheduler;
 import com.technototes.library.hardware.motor.Motor;
 import com.technototes.library.hardware.servo.Servo;
@@ -31,6 +32,21 @@ public class IntakeSubsystem implements Loggable, Subsystem {
     public static double FIRE_POSITION = 0.3;
     public static double RAMP_UP_POS = 0.3;
     public static double RAMP_DOWN_POS = 0.965;
+
+    public static double TRANSFER1_CURRENT_THRESHOLD = 2.75;
+    public static double TRANSFER2_CURRENT_THRESHOLD = 2.45;
+
+    @Log.Number(name = "transfer1 current")
+    public static double transferCurrent1 = 0.0;
+
+    @Log.Number(name = "transfer2current")
+    public static double transferCurrent2 = 0.0;
+
+    public static int SAMPLE_COUNT = 10;
+    public static MovingStatistics transferCurrent1Mean = new MovingStatistics(SAMPLE_COUNT);
+    public static MovingStatistics transferCurrent2Mean = new MovingStatistics(SAMPLE_COUNT);
+
+    public boolean hasLaunched = false;
     boolean hasHardware;
 
     @Log(name = "Intake Amps")
@@ -112,6 +128,10 @@ public class IntakeSubsystem implements Loggable, Subsystem {
 
     @Override
     public void periodic() {
+        transferCurrent1 = _transfer1.getAmperage(CurrentUnit.AMPS);
+        transferCurrent1Mean.add(transferCurrent1);
+        transferCurrent2 = _transfer2.getAmperage(CurrentUnit.AMPS);
+        transferCurrent2Mean.add(transferCurrent2);
         // Add an item to the array and update the index for the next update to the 'circular' array
         motorCurrent = String.format(
             Locale.ENGLISH,
@@ -120,6 +140,7 @@ public class IntakeSubsystem implements Loggable, Subsystem {
             getTransfer1Current(),
             getTransfer2Current()
         );
+        fullIntake = IntakeFull();
     }
 
     private void setIntakePower(double power) {
@@ -179,4 +200,19 @@ public class IntakeSubsystem implements Loggable, Subsystem {
         }
         return 0;
     }
+
+    public boolean transferAmperagePasses() {
+        return (
+            hasHardware &&
+            getTransfer1Current() > TRANSFER1_CURRENT_THRESHOLD &&
+            getTransfer2Current() > TRANSFER2_CURRENT_THRESHOLD
+        );
+    }
+
+    public boolean IntakeFull() {
+        return hasHardware && transferAmperagePasses() && !hasLaunched;
+    }
+
+    @Log.Number(name = "IsFull")
+    public boolean fullIntake;
 }
