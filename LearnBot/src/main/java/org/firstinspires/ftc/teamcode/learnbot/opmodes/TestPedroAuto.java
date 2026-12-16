@@ -1,8 +1,11 @@
 package org.firstinspires.ftc.teamcode.learnbot.opmodes;
 
+import com.bylazar.telemetry.PanelsTelemetry;
+import com.bylazar.telemetry.TelemetryManager;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.technototes.library.structure.CommandOpMode;
 import com.technototes.library.util.Alliance;
+import org.firstinspires.ftc.teamcode.jsonloader.PedroViz;
 import org.firstinspires.ftc.teamcode.learnbot.Hardware;
 import org.firstinspires.ftc.teamcode.learnbot.Robot;
 import org.firstinspires.ftc.teamcode.learnbot.controls.DriverController;
@@ -15,11 +18,15 @@ public class TestPedroAuto extends CommandOpMode {
     public Robot robot;
     public DriverController controls;
     public Hardware hardware;
+    private TelemetryManager ptel;
 
     @Override
     public void uponInit() {
         hardware = new Hardware(hardwareMap);
         robot = new Robot(hardware, Alliance.RED, StartingPosition.Net);
+        ptel = PanelsTelemetry.INSTANCE.getTelemetry();
+        ptel.addData("PedroViz Status", PedroViz.LoadJSON(hardwareMap));
+        ptel.update(telemetry);
         /*
         TestPaths p = new TestPaths(Pedro.getFollower());
         CommandScheduler.scheduleOnceForState(

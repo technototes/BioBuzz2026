@@ -83,9 +83,10 @@ public class DriverController implements Loggable {
             rotationCommand = new CycleCommandGroup(
                 robot.drivebase::SetHoldRotation,
                 robot.drivebase::SetTangentRotation,
+                robot.drivebase::SetSnapRotation,
                 robot.drivebase::SetBidirectionalRotation,
                 robot.drivebase::SetVisionRotation,
-                // robot.drivebase::SetTargetBasedRotation,
+                robot.drivebase::SetTargetBasedRotation,
                 robot.drivebase::SetFreeRotation
             );
 

@@ -1,0 +1,260 @@
+{
+  "values": {
+    "hiveX": {
+      "val": 59
+    },
+    "northHiveY": {
+      "val": 86
+    },
+    "southHiveY": {
+      "val": 58
+    },
+    "parkX": {
+      "val": 15
+    }
+  },
+  "poses": {
+    "northHive": {
+      "X": {
+        "ref": "hiveX"
+      },
+      "Y": {
+        "ref": "northHiveY"
+      }
+    },
+    "southHive": {
+      "X": {
+        "ref": "hiveX"
+      },
+      "Y": {
+        "ref": "southHiveY"
+      }
+    },
+    "northLaunch": {
+      "X": {
+        "ref": "hiveX"
+      },
+      "Y": {
+        "val": 133
+      },
+      "heading": {
+        "angle": {
+          "val": -90
+        },
+        "inRadians": false
+      }
+    },
+    "southLaunch": {
+      "X": {
+        "ref": "hiveX"
+      },
+      "Y": {
+        "val": 11
+      },
+      "heading": {
+        "angle": {
+          "val": 90
+        },
+        "inRadians": false
+      }
+    },
+    "southPark": {
+      "X": {
+        "ref": "parkX"
+      },
+      "Y": {
+        "val": 93
+      },
+      "heading": {
+        "angle": {
+          "val": 90
+        },
+        "inRadians": false
+      }
+    },
+    "northPark": {
+      "X": {
+        "ref": "parkX"
+      },
+      "Y": {
+        "val": 122
+      },
+      "heading": {
+        "angle": {
+          "val": -90
+        },
+        "inRadians": false
+      }
+    },
+    "gardenIntake": {
+      "X": {
+        "val": 10.5
+      },
+      "Y": {
+        "val": 9
+      },
+      "heading": {
+        "angle": {
+          "val": -90
+        },
+        "inRadians": false
+      }
+    }
+  },
+  "interpolations": {},
+  "curves": {
+    "southLaunchToGarden": {
+      "points": [
+        {
+          "ref": "southLaunch"
+        },
+        {
+          "X": {
+            "val": 11.5
+          },
+          "Y": {
+            "val": 44
+          }
+        },
+        {
+          "ref": "gardenIntake"
+        }
+      ],
+      "interpolation": {
+        "heading": {
+          "angle": {
+            "val": -90
+          },
+          "inRadians": false
+        }
+      }
+    },
+    "gardenToNorthLaunch": {
+      "points": [
+        {
+          "ref": "gardenIntake"
+        },
+        {
+          "X": {
+            "val": 80
+          },
+          "Y": {
+            "val": 8
+          }
+        },
+        {
+          "X": {
+            "val": 58
+          },
+          "Y": {
+            "val": 85
+          }
+        },
+        {
+          "ref": "northLaunch"
+        }
+      ],
+      "interpolation": {
+        "pieces": [
+          {
+            "until": {
+              "val": 0.15
+            },
+            "interpolator": {
+              "heading": {
+                "angle": {
+                  "val": -90
+                },
+                "inRadians": false
+              }
+            }
+          },
+          {
+            "until": {
+              "val": 0.4
+            },
+            "interpolator": {
+              "start": {
+                "angle": {
+                  "val": -90
+                },
+                "inRadians": false
+              },
+              "end": {
+                "angle": {
+                  "val": 90
+                },
+                "inRadians": false
+              },
+              "longWay": false
+            }
+          },
+          {
+            "until": {
+              "val": 1
+            },
+            "interpolator": {
+              "heading": {
+                "angle": {
+                  "val": 90
+                },
+                "inRadians": false
+              }
+            }
+          }
+        ]
+      }
+    },
+    "northLaunchToSouthPark": {
+      "points": [
+        {
+          "ref": "northLaunch"
+        },
+        {
+          "X": {
+            "val": 75
+          },
+          "Y": {
+            "val": -30
+          }
+        },
+        {
+          "X": {
+            "val": 15
+          },
+          "Y": {
+            "val": 30
+          }
+        },
+        {
+          "ref": "southPark"
+        }
+      ],
+      "interpolation": {
+        "heading": {
+          "angle": {
+            "val": 90
+          },
+          "inRadians": false
+        }
+      }
+    }
+  },
+  "paths": {
+    "south1.5": {
+      "curves": [
+        {
+          "ref": "southLaunchToGarden"
+        },
+        {
+          "ref": "gardenToNorthLaunch"
+        },
+        {
+          "ref": "northLaunchToSouthPark"
+        }
+      ]
+    }
+  },
+  "timeStamp": 1795921901491,
+  "schema": 0
+}

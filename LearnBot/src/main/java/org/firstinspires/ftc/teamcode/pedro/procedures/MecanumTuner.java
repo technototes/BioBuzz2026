@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.learnbot.pedro.procedures;
+package org.firstinspires.ftc.teamcode.pedro.procedures;
 
 import com.pedropathing.tuning.autotune.*;
 import com.pedropathing.tuning.autotune.Display.FourWheelBot.Wheel;
@@ -92,8 +92,11 @@ public class MecanumTuner extends Procedure {
         );
     }
 
-    private Direction testMotor(Wheel wheel, String displayName, String hardwareName)
-        throws InterruptedException {
+    private Direction testMotor(
+        Wheel wheel,
+        String displayName,
+        String hardwareName
+    ) throws InterruptedException {
         final boolean[] correctMotor = new boolean[1];
         final Direction[] direction = new Direction[1];
 
