@@ -168,4 +168,8 @@ public class IntakeSubsystem implements Loggable, Subsystem {
             setIntakePower(REJECT_VELOCITY);
         }
     }
+
+    private void setHasLaunched(boolean hasLaunched) {
+        if (hasHardware && _gate.getInverted());
+    }
 }

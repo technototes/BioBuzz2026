@@ -103,12 +103,12 @@ public class TurretSubsystem implements Loggable, Subsystem {
     //@Log.Number(name = "Manual hood pos")
     public static double manualHoodPos = 0.5; // manual hood pos stuff for tuning
 
-    public static double HOOD_INCREMENT = 0.01; // amount to manually adjust hood by for tuning
+    public static double HOOD_INCREMENT = 0.004; // amount to manually adjust hood by for tuning
     public static double HOOD_POSITION_TO_ANGLE_CONSTANT = 43.42105; // did math to get this it is how the position relates to the angle in degrees
     public static double hoodCompScalar = -0.047; // the ratio between our error in velocity ~in the couple of hundreds and the change in hood angle 21-38 degrees;
     public static double HOOD_MIN = 0.1;
     public static double HOOD_MAX = 0.5;
-    public static double INCREASE = 15; // extremely jank increment and  decrement
+    public static double INCREASE = 5; // extremely jank increment and  decrement
 
     // @Log.Number(name = "hood calculated Pos")
     public static double hoodTargetPos = 0.5;
@@ -297,7 +297,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
 
         double Distance = robotPose.distance(targetPose);
 
-        return clamp(Distance, 24, 48);
+        return Distance;
     }
 
     // virtual distance from the predicted LAUNCHER position (not the robot center)
@@ -388,7 +388,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
     // returns the final position in servo position (0-1) that we want our hood servo to be at after velocity compensation
     public double getHoodAutoPos() {
         hoodAutoPos =
-            /*hoodTargetPos commented out for manual testing*/ hoodTargetPos +
+            /*hoodTargetPos commented out for manual testing*/ manualHoodPos +
             (error * hoodCompScalar) / HOOD_POSITION_TO_ANGLE_CONSTANT; // takes our target and subtracts our error times a scalar
         return clamp(hoodAutoPos, HOOD_MIN, HOOD_MAX); // clamp it again so it doesnt try and unionize (i think you only need to clamp it once but by doing it twice both the compensated and uncompensated values are actually usable)
     }
