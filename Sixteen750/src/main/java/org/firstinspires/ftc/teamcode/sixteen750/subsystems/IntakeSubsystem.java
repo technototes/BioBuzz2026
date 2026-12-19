@@ -33,8 +33,8 @@ public class IntakeSubsystem implements Loggable, Subsystem {
     public static double RAMP_UP_POS = 0.3;
     public static double RAMP_DOWN_POS = 0.965;
 
-    public static double TRANSFER1_CURRENT_THRESHOLD = 2.75;
-    public static double TRANSFER2_CURRENT_THRESHOLD = 2.45;
+    public static double TRANSFER1_CURRENT_THRESHOLD = 2.42;
+    public static double TRANSFER2_CURRENT_THRESHOLD = 2.12;
 
     @Log.Number(name = "transfer1 current")
     public static double transferCurrent1 = 0.0;
@@ -204,8 +204,8 @@ public class IntakeSubsystem implements Loggable, Subsystem {
     public boolean transferAmperagePasses() {
         return (
             hasHardware &&
-            getTransfer1Current() > TRANSFER1_CURRENT_THRESHOLD &&
-            getTransfer2Current() > TRANSFER2_CURRENT_THRESHOLD
+            transferCurrent1 > TRANSFER1_CURRENT_THRESHOLD &&
+            transferCurrent2 > TRANSFER2_CURRENT_THRESHOLD
         );
     }
 
