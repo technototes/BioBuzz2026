@@ -31,21 +31,21 @@ public class PedroConstants {
         c.frontRightName.set("fr");
         c.backLeftName.set("rl");
         c.backRightName.set("rr");
-        c.frontLeftDirection.set(DcMotorSimple.Direction.REVERSE);
+        c.frontLeftDirection.set(DcMotorSimple.Direction.FORWARD);
         c.frontRightDirection.set(DcMotorSimple.Direction.FORWARD);
-        c.backLeftDirection.set(DcMotorSimple.Direction.REVERSE);
-        c.backRightDirection.set(DcMotorSimple.Direction.FORWARD);
+        c.backLeftDirection.set(DcMotorSimple.Direction.FORWARD);
+        c.backRightDirection.set(DcMotorSimple.Direction.REVERSE);
     });
     // all this octoquad stuff is prob wrong cause one of the odo pods was dead
     public static OctoQuadConfig localizerConfig = new OctoQuadConfig(c -> {
         c.name.set("octoquad");
-        c.xPodPort.set(1);
-        c.yPodPort.set(0);
+        c.xPodPort.set(2);
+        c.yPodPort.set(1);
         c.ticksPerUnit.set(487.875);
-        c.xPodOffset.set(2.598); // from cad but i trust it more
-        c.yPodOffset.set(2.264); // from cad but i trust it more
-        c.xPodDirection.set(OctoQuad.EncoderDirection.FORWARD);
-        c.yPodDirection.set(OctoQuad.EncoderDirection.REVERSE);
+        c.xPodOffset.set(-3.878); // from cad but i trust it more
+        c.yPodOffset.set(2.008); // from cad but i trust it more
+        c.xPodDirection.set(OctoQuad.EncoderDirection.REVERSE);
+        c.yPodDirection.set(OctoQuad.EncoderDirection.FORWARD);
         c.globalDistanceUnit.set(DistanceUnit.INCH);
         c.offsetUnits.set(DistanceUnit.INCH);
         c.i2cRecoveryMode.set(OctoQuad.I2cRecoveryMode.MODE_1_PERIPH_RST_ON_FRAME_ERR);

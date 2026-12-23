@@ -107,6 +107,6 @@ public class TeleCommands {
     }
 
     public static Command Launch(Robot r) {
-        return Command.create(r.turretsubsystem::Launch);
+        return Command.create(r.turretsubsystem::ManualLaunch);
     }
 }
