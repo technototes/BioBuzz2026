@@ -7,6 +7,7 @@ import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.util.ElapsedTime;
 import com.technototes.library.hardware.motor.EncodedMotor;
 import com.technototes.library.hardware.motor.Motor;
 import com.technototes.library.hardware.sensor.IGyro;
@@ -28,7 +29,7 @@ public class Hardware implements Loggable {
     public Motor<DcMotorEx> transfer2;
     public Servo gate;
     public EncodedMotor<DcMotorEx> launcher;
-    public Servo turret1, turret2;
+    public Servo turret1; // both turret servos, joined with a Y-cable on one port
     public Servo hood;
     public Limelight3A limelight;
     public Servo ramp;
@@ -57,8 +58,8 @@ public class Hardware implements Loggable {
         }
         if (Setup.Connected.TURRETSUBSYSTEM) {
             launcher = new EncodedMotor<DcMotorEx>(Setup.HardwareNames.LAUNCHER_MOTOR);
-            turret1 = new Servo(Setup.HardwareNames.TURRET_SERVO1);
-            turret2 = new Servo(Setup.HardwareNames.TURRET_SERVO2);
+            // Full 500-2500us signal, so 0 to 1 covers all of the servo's travel (TurretTune must match)
+            turret1 = new Servo(Setup.HardwareNames.TURRET_SERVO1).expandedRange();
             hood = new Servo(Setup.HardwareNames.HOOD_SERVO);
         }
 
@@ -68,14 +69,23 @@ public class Hardware implements Loggable {
         }
     }
 
-    // We can read the voltage from the different hubs for fun...
+    // Reading voltage is a slow, uncached command to each hub, so only do it a few times a second.
+    public static double VOLTAGE_REFRESH_MS = 200;
+    private final ElapsedTime voltageTimer = new ElapsedTime();
+    private double cachedVoltage = 0;
+
     public double voltage() {
+        if (cachedVoltage > 0 && voltageTimer.milliseconds() < VOLTAGE_REFRESH_MS) {
+            return cachedVoltage;
+        }
         double volt = 0;
         double count = 0;
         for (LynxModule lm : hubs) {
             count += 1;
             volt += lm.getInputVoltage(VoltageUnit.VOLTS);
         }
-        return volt / count;
+        cachedVoltage = volt / count;
+        voltageTimer.reset();
+        return cachedVoltage;
     }
 }

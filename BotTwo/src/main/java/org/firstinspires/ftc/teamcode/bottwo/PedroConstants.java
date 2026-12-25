@@ -4,12 +4,12 @@ import com.pedropathing.algorithm.Foresight;
 import com.pedropathing.algorithm.ForesightConfig;
 import com.pedropathing.controllers.Controller;
 import com.pedropathing.follower.Follower;
+import com.pedropathing.localization.Localizer;
 import com.pedropathing.math.Matrix;
 import com.pedropathing.math.Vector2D;
 import com.pedropathing.revhub.drivetrains.Mecanum;
 import com.pedropathing.revhub.drivetrains.MecanumConfig;
 import com.pedropathing.revhub.localizers.OctoQuadConfig;
-import com.pedropathing.revhub.localizers.OctoQuadLocalizer;
 import com.qualcomm.hardware.digitalchickenlabs.OctoQuad;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
@@ -17,9 +17,9 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 
 public class PedroConstants {
 
-    public static Follower create(HardwareMap h) {
+    public static Follower create(HardwareMap h, Localizer localizer) {
         return new Follower(
-            new OctoQuadLocalizer(h, localizerConfig),
+            localizer,
             new Mecanum(h, drivetrainConfig),
             new Foresight(foresightConfig)
         );
@@ -35,6 +35,8 @@ public class PedroConstants {
         c.frontRightDirection.set(DcMotorSimple.Direction.FORWARD);
         c.backLeftDirection.set(DcMotorSimple.Direction.FORWARD);
         c.backRightDirection.set(DcMotorSimple.Direction.REVERSE);
+        // Skip drive motor writes smaller than this. Each write costs a few ms of loop time.
+        c.powerThreshold.set(0.02);
     });
     // all this octoquad stuff is prob wrong cause one of the odo pods was dead
     public static OctoQuadConfig localizerConfig = new OctoQuadConfig(c -> {

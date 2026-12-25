@@ -5,6 +5,7 @@ import com.pedropathing.math.Pose;
 import com.technototes.library.command.Command;
 import com.technototes.library.logger.Loggable;
 import com.technototes.library.util.Alliance;
+import org.firstinspires.ftc.teamcode.bottwo.helpers.ShooterOctoQuadLocalizer;
 import org.firstinspires.ftc.teamcode.bottwo.helpers.StartingPosition;
 import org.firstinspires.ftc.teamcode.bottwo.subsystems.DriveBaseSubsystem;
 import org.firstinspires.ftc.teamcode.bottwo.subsystems.IntakeSubsystem;
@@ -25,6 +26,7 @@ public class Robot implements Loggable {
     public DriveBaseSubsystem driveBaseSubsystem;
 
     public Follower follower;
+    public ShooterOctoQuadLocalizer localizer; // also reads the flywheel encoder
     private Hardware hardware;
 
     public Robot(Hardware hw, Alliance team, StartingPosition pos) {
@@ -40,7 +42,8 @@ public class Robot implements Loggable {
             this.limelightSubsystem = new LimelightSubsystem(hw, team);
         }
         if (Setup.Connected.DRIVEBASE) {
-            follower = PedroConstants.create(hw.map);
+            localizer = new ShooterOctoQuadLocalizer(hw.map, PedroConstants.localizerConfig);
+            follower = PedroConstants.create(hw.map, localizer);
             this.driveBaseSubsystem = new DriveBaseSubsystem(follower);
         }
 

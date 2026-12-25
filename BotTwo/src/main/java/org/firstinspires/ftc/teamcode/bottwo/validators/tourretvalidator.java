@@ -15,7 +15,6 @@ import org.firstinspires.ftc.teamcode.bottwo.Setup;
 public class tourretvalidator extends CommandOpMode {
 
     private Servo rotatingservo1;
-    private Servo rotatingservo2;
 
     private Servo hoodservo;
 
@@ -32,7 +31,6 @@ public class tourretvalidator extends CommandOpMode {
 
     @Override
     public void uponInit() {
-        rotatingservo2 = new Servo(Setup.HardwareNames.TURRET_SERVO2).expandedRange();
         rotatingservo1 = new Servo(Setup.HardwareNames.TURRET_SERVO1).expandedRange();
         hoodservo = new Servo(Setup.HardwareNames.HOOD_SERVO);
         launcher = new EncodedMotor<>(Setup.HardwareNames.LAUNCHER_MOTOR);
@@ -47,7 +45,6 @@ public class tourretvalidator extends CommandOpMode {
 
         telemetry.addLine("Move right stick to rotate turret");
         double pos = .5;
-        rotatingservo2.setPosition(pos);
         rotatingservo1.setPosition(pos);
 
         telemetry.addLine("Move up and down");

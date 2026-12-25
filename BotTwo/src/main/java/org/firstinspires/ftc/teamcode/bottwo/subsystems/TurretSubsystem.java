@@ -5,6 +5,7 @@ import static java.lang.Math.clamp;
 import com.bylazar.configurables.annotations.Configurable;
 import com.pedropathing.math.Pose;
 import com.pedropathing.math.Velocity;
+import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.Gamepad;
@@ -14,6 +15,7 @@ import com.technototes.library.command.CommandScheduler;
 import com.technototes.library.hardware.motor.EncodedMotor;
 import com.technototes.library.hardware.servo.Servo;
 import com.technototes.library.logger.Log;
+import com.technototes.library.logger.LogConfig;
 import com.technototes.library.logger.Loggable;
 import com.technototes.library.subsystem.Subsystem;
 import com.technototes.library.util.MathUtils;
@@ -23,6 +25,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 import org.firstinspires.ftc.teamcode.bottwo.Hardware;
 import org.firstinspires.ftc.teamcode.bottwo.Robot;
 import org.firstinspires.ftc.teamcode.bottwo.Setup;
+import org.firstinspires.ftc.teamcode.bottwo.helpers.LoopTimes;
 
 @Configurable
 public class TurretSubsystem implements Loggable, Subsystem {
@@ -44,8 +47,12 @@ public class TurretSubsystem implements Loggable, Subsystem {
 
     public static double TARGET_SWITCH_THRESHOLD = 72;
     public static double TURRET_CENTER = 0.5;
-    public static double TURRET_MIN = 0.04;
-    public static double TURRET_MAX = 0.96;
+    public static double TURRET_MIN = 0.01;
+    public static double TURRET_MAX = 0.99;
+    // Degrees the turret turns as the servo goes from 0 to 1. Servo 0.5 points straight BACK.
+    public static double TURRET_RANGE_DEG = 420;
+    // Every hub write costs a few ms, so skip launcher power changes too small to matter.
+    public static double LAUNCHER_WRITE_DEADBAND = 0.005; // motor power
 
     @Log.Number(name = "target servo Pos")
     public static double targetServoPos = 0;
@@ -71,7 +78,8 @@ public class TurretSubsystem implements Loggable, Subsystem {
     @Log.Number(name = "Target Velocity")
     public static double targetVelo = 0;
 
-    // @Log.Number(name = "Current Velocity")
+    @LogConfig.Run(duringInit = true, duringRun = true)
+    @Log.Number(name = "Current Velocity")
     public static double currentVelo = 0;
 
     //  @Log(name = "Target Pose")
@@ -125,11 +133,29 @@ public class TurretSubsystem implements Loggable, Subsystem {
     @Log.Number(name = "err")
     public static double error = 0; // error for launcher velo
 
+    // If the flywheel encoder stops working, the PID would see 0 speed and go to full power, so cut
+    // the power instead.
+    public static double MAX_STALE_READ_MS = 250; // longest we keep trusting the last good reading
+    public static double NO_SPIN_POWER = 0.3; // if we're powering it at least this much...
+    public static double NO_SPIN_VELOCITY = 100; // ...and it still reads slower than this...
+    public static double NO_SPIN_MS = 1000; // ...for this long, stop until the OpMode is restarted
+
+    @Log(name = "Launcher")
+    public static String launcherStatus = "ok";
+
+    private boolean noSpinFault = false;
+    private final ElapsedTime noSpinTimer = new ElapsedTime();
+
+    // Last position sent to the turret servos (NaN = nothing sent yet)
+    private double lastTurretPos = Double.NaN;
+    // Last power actually sent to the hub (NaN = nothing sent yet)
+    private double lastLauncherWrite = Double.NaN;
+
     boolean hasHardware;
     Gamepad gamepad;
 
     EncodedMotor<DcMotorEx> launcher;
-    Servo turret1, turret2, hood;
+    Servo turret1, hood;
     // This the PIDF controller that's used manage the power.
     // The PIDF values are set in the Config class above.
     private final PIDFController pidfController;
@@ -172,21 +198,21 @@ public class TurretSubsystem implements Loggable, Subsystem {
             hardware = h;
             launcher = h.launcher;
             turret1 = h.turret1;
-            turret2 = h.turret2;
             hood = h.hood;
             CommandScheduler.register(this);
             gamepad = null;
             launcher.setDirection(DcMotorSimple.Direction.REVERSE);
+            // The encoder is on the OctoQuad, so the hub must not try to use its own encoder port
+            launcher.setRunMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         } else {
             launcher = null;
             turret1 = null;
-            turret2 = null;
         }
         pidfController = new PIDFController(
             launchPID,
             target ->
                 (Math.signum(target) * // signum(<0) = -1, signum(>0) = 1, signum(0) = *0*
-                    GetFrictionConstant(getActualVelocity() != 0) +
+                    GetFrictionConstant(currentVelo != 0) +
                     kVelocityConstant * target) /
                 hardware.voltage()
         ).setIntegralZone(LAUNCHER_I_ZONE);
@@ -201,7 +227,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
         setVelocityTarget(launcherVelocity);
     }
 
-    // returns the turret angle in radians relative to the robot
+    // returns the turret angle in radians relative to straight back on the robot, from -pi to pi
     public double getTurretAngle() {
         Pose targetPose = getTargetPose();
         Pose sotmTargetPose = getSotmTargetPose();
@@ -231,7 +257,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
         } else {
             angle = absoluteAngle - robotHead;
         }
-        return (360 * angle) / 420 + Math.PI;
+        return MathUtils.normalizeDeltaRadians(angle + Math.PI);
     }
 
     //returns the distance from the selected hive target in inches
@@ -320,8 +346,20 @@ public class TurretSubsystem implements Loggable, Subsystem {
 
     // takes our final turret angle does some math and returns a value in servo position aka 0-1
     public double getTurretPos() {
-        double angle = (MathUtils.normalizeDeltaRadians(getTurretAngle()) * 420) / 360;
-        double servoPos = TURRET_CENTER + angle / (2 * Math.PI);
+        double servoPos = TURRET_CENTER + getTurretAngle() / Math.toRadians(TURRET_RANGE_DEG);
+
+        // The servo turns more than 360 degrees, so near the front two servo positions point the
+        // same way. Use the one closest to where the turret already is, so that a target straight
+        // ahead doesn't make it flip all the way around. It only swings around at the end of travel.
+        double fullTurn = 360 / TURRET_RANGE_DEG;
+        double best = servoPos;
+        for (double other : new double[] { servoPos - fullTurn, servoPos + fullTurn }) {
+            boolean reachable = other >= TURRET_MIN && other <= TURRET_MAX;
+            if (reachable && Math.abs(other - lastTurretPos) < Math.abs(best - lastTurretPos)) {
+                best = other;
+            }
+        }
+        servoPos = best;
 
         return clamp(servoPos, TURRET_MIN, TURRET_MAX);
     }
@@ -385,7 +423,9 @@ public class TurretSubsystem implements Loggable, Subsystem {
         targetPose = getTargetPose();
         robotHead = robot.follower.pose().heading();
         targetVelo = getVelocityTarget();
+        long readStart = System.nanoTime();
         currentVelo = getActualVelocity();
+        LoopTimes.launcherRead = LoopTimes.average(LoopTimes.launcherRead, readStart);
         autoVelocity = getAutoVelocity();
         distanceToTarget = getDistance();
         hoodAutoPos = getHoodAutoPos();
@@ -395,8 +435,35 @@ public class TurretSubsystem implements Loggable, Subsystem {
         error = pidfController.getLastError();
 
         // Add an item to the array and update the index for the next update to the 'circular' array
-        double power = pidfController.update(getActualVelocity());
-        setLauncherPower(power);
+        double power = pidfController.update(currentVelo);
+        long writeStart = System.nanoTime();
+        setLauncherPower(checkFlywheelEncoder(power));
+        LoopTimes.launcherWrite = LoopTimes.average(LoopTimes.launcherWrite, writeStart);
+    }
+
+    // Returns the power that is safe to use: 0 if the flywheel encoder doesn't seem to be working
+    private double checkFlywheelEncoder(double power) {
+        if (!hasHardware) {
+            return power;
+        }
+        // Never drive it backward: the speed has no sign, so the PID couldn't tell and would run away
+        power = Math.max(0, power);
+        if (power < NO_SPIN_POWER || currentVelo >= NO_SPIN_VELOCITY) {
+            noSpinTimer.reset();
+        } else if (noSpinTimer.milliseconds() > NO_SPIN_MS) {
+            noSpinFault = true;
+        }
+        if (noSpinFault) {
+            launcherStatus = "STOPPED: no encoder speed, check OctoQuad port 3";
+            return 0;
+        }
+        if (robot.localizer.msSinceGoodFlywheelRead() > MAX_STALE_READ_MS) {
+            noSpinTimer.reset();
+            launcherStatus = "STOPPED: OctoQuad not responding";
+            return 0;
+        }
+        launcherStatus = "ok";
+        return power;
     }
 
     private double getMotor1Current() {
@@ -405,7 +472,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
 
     private double getActualVelocity() {
         if (hasHardware) {
-            return launcher.getVelocity();
+            return robot.localizer.getFlywheelVelocity();
         } else {
             return pidfController.getTarget(); // Not a Number
         }
@@ -431,8 +498,10 @@ public class TurretSubsystem implements Loggable, Subsystem {
     }
 
     public void setTurretPosition(double pos) {
+        long start = System.nanoTime();
         turret1.setPosition(pos);
-        turret2.setPosition(pos);
+        LoopTimes.turretServos = LoopTimes.average(LoopTimes.turretServos, start);
+        lastTurretPos = pos;
     }
 
     //gets our x velocity in in/s clamping it to not make the launcher have a seizure
@@ -496,7 +565,13 @@ public class TurretSubsystem implements Loggable, Subsystem {
 
     private void setLauncherPower(double power) {
         if (hasHardware) {
+            // Always let an exact 0 through so the launcher can fully stop
+            boolean stopping = power == 0 && lastLauncherWrite != 0;
+            if (!stopping && Math.abs(power - lastLauncherWrite) < LAUNCHER_WRITE_DEADBAND) {
+                return;
+            }
             launcher.setPower(power);
+            lastLauncherWrite = power;
         }
     }
 }

@@ -36,7 +36,6 @@ public class Setup {
         public static String RAMP_SERVO = "ramp";
         public static String LAUNCHER_MOTOR = "launcher";
         public static String TURRET_SERVO1 = "turret1";
-        public static String TURRET_SERVO2 = "turret2";
         public static String HOOD_SERVO = "hood";
         public static String BRAKE_SERVO = "brake";
         public static String TESTSERVO = "testservo";

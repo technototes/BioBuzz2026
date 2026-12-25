@@ -7,6 +7,7 @@ import com.technototes.library.logger.Loggable;
 import com.technototes.library.subsystem.Subsystem;
 import org.firstinspires.ftc.teamcode.bottwo.Hardware;
 import org.firstinspires.ftc.teamcode.bottwo.Robot;
+import org.firstinspires.ftc.teamcode.bottwo.helpers.LoopTimes;
 
 @Configurable
 public class DriveBaseSubsystem implements Subsystem {
@@ -20,6 +21,8 @@ public class DriveBaseSubsystem implements Subsystem {
 
     @Override
     public void periodic() {
+        long start = System.nanoTime();
         this.follower.update();
+        LoopTimes.drive = LoopTimes.average(LoopTimes.drive, start);
     }
 }

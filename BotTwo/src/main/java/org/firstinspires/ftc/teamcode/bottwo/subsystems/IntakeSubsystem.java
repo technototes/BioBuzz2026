@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.bottwo.subsystems;
 import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.util.ElapsedTime;
 import com.technototes.library.command.CommandScheduler;
 import com.technototes.library.hardware.motor.Motor;
 import com.technototes.library.hardware.servo.Servo;
@@ -36,6 +37,12 @@ public class IntakeSubsystem implements Loggable, Subsystem {
 
     @Log.Number(name = "transfer2 current")
     public static double transferCurrent2 = 0.0;
+
+    // Reading a motor's current is a slow hub command and is only used for telemetry, so read one
+    // motor each time this many ms pass, taking turns between the two.
+    public static double CURRENT_READ_MS = 250;
+    private final ElapsedTime currentTimer = new ElapsedTime();
+    private boolean readTransfer1Next = true;
 
     boolean hasHardware;
 
@@ -115,8 +122,15 @@ public class IntakeSubsystem implements Loggable, Subsystem {
 
     @Override
     public void periodic() {
-        transferCurrent1 = _transfer1.getAmperage(CurrentUnit.AMPS);
-        transferCurrent2 = _transfer2.getAmperage(CurrentUnit.AMPS);
+        if (currentTimer.milliseconds() >= CURRENT_READ_MS) {
+            currentTimer.reset();
+            if (readTransfer1Next) {
+                transferCurrent1 = _transfer1.getAmperage(CurrentUnit.AMPS);
+            } else {
+                transferCurrent2 = _transfer2.getAmperage(CurrentUnit.AMPS);
+            }
+            readTransfer1Next = !readTransfer1Next;
+        }
         // Add an item to the array and update the index for the next update to the 'circular' array
     }
 

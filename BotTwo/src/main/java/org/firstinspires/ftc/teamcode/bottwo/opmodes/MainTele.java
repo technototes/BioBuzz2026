@@ -25,6 +25,7 @@ import org.firstinspires.ftc.teamcode.bottwo.commands.TeleCommands;
 import org.firstinspires.ftc.teamcode.bottwo.commands.driving.DrivingCommands;
 import org.firstinspires.ftc.teamcode.bottwo.controls.DriverController;
 import org.firstinspires.ftc.teamcode.bottwo.controls.OperatorController;
+import org.firstinspires.ftc.teamcode.bottwo.helpers.LoopTimes;
 import org.firstinspires.ftc.teamcode.bottwo.helpers.StartingPosition;
 import org.firstinspires.ftc.teamcode.bottwo.subsystems.TurretSubsystem;
 
@@ -39,6 +40,7 @@ public class MainTele extends CommandOpMode implements Loggable {
     private Limelight3A limelight;
     public TelemetryManager ptel;
     public PedroDriver pd;
+    public LoopTimes loopTimes = new LoopTimes();
 
     @Log.Number(name = "HZ")
     public double hertz = 0;
