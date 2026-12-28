@@ -131,6 +131,23 @@ public class LimelightSubsystem implements Loggable, Subsystem {
         }
     }
 
+    public boolean isTipped() {
+        List<LLResultTypes.FiducialResult> fiducialResults = result.getFiducialResults();
+        for (LLResultTypes.FiducialResult fr : fiducialResults) {
+            int aprilTag = fr.getFiducialId();
+            if (alliance == Alliance.RED) {
+                if (aprilTag >= 30 && aprilTag <= 37) {
+                    return false;
+                }
+            } else {
+                if (aprilTag >= 38 && aprilTag <= 45) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     // none of this is used it was attempt at ll reloc rn it is sitting here till when i meet with kevin
     public Pose getRPose() {
         if (!hasHardware) {
