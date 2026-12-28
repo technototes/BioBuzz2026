@@ -110,8 +110,8 @@ public class MainTele extends CommandOpMode implements Loggable {
         ptel.addData("Err", TurretSubsystem.error);
         ptel.update();
         robot.turretsubsystem.ManualLaunch();
-        robot.turretsubsystem.setTurretTarget(); /*
-        robot.turretsubsystem.setHoodAutoPos();*/
+        robot.turretsubsystem.setTurretTarget();
+        robot.turretsubsystem.setHoodAutoPos();
     }
 
     @Override

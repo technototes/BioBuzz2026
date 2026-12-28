@@ -23,14 +23,14 @@ public class IntakeSubsystem implements Loggable, Subsystem {
     public static double TRANSFER1_HOLD_VELOCITY = 0.64;
     public static double TRANSFER2_HOLD_VELOCITY = 0;
     public static double INTAKE_FEED_VELOCITY = 0.75;
-    public static double TRANSFER1_FEED_VELOCITY = 0.95;
-    public static double TRANSFER2_FEED_VELOCITY = 0.96;
+    public static double TRANSFER1_FEED_VELOCITY = 0.8;
+    public static double TRANSFER2_FEED_VELOCITY = 0.8;
     public static double BLOCK_POSITION = 0.485;
     public static double REGURGITATE_VELOCITY = -0.7;
 
     public static double FIRE_POSITION = 0.68;
-    public static double RAMP_UP_POS = 0.3;
-    public static double RAMP_DOWN_POS = 0.965;
+    public static double RAMP_UP_POS = 0.08;
+    public static double RAMP_DOWN_POS = 0.995;
 
     @Log.Number(name = "transfer1 current")
     public static double transferCurrent1 = 0.0;

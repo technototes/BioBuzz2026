@@ -60,10 +60,10 @@ public class TurretSubsystem implements Loggable, Subsystem {
     public static double FLIGHT_TIME = 0.74;
     public static double TWIST_CONSTANT = 0.1;
 
-    // @Log.Number(name = "xvelo")
+    @Log.Number(name = "xvelo")
     public static double xVelo = 0;
 
-    // @Log.Number(name = "yvelo")
+    @Log.Number(name = "yvelo")
     public static double yVelo = 0;
 
     // @Log.Number(name = "twist")
@@ -92,17 +92,17 @@ public class TurretSubsystem implements Loggable, Subsystem {
     public static double hoodAutoPos = 0.5; // final value we feed into the hood for position
 
     //@Log.Number(name = "Manual hood pos")
-    public static double manualHoodPos = 0.5; // manual hood pos stuff for tuning
+    public static double manualHoodPos = 0.9; // manual hood pos stuff for tuning
 
     public static double HOOD_INCREMENT = 0.01; // amount to manually adjust hood by for tuning
     public static double HOOD_POSITION_TO_ANGLE_CONSTANT = 43.42105; // did math to get this it is how the position relates to the angle in degrees
-    public static double hoodCompScalar = -0.047; // the ratio between our error in velocity ~in the couple of hundreds and the change in hood angle 21-38 degrees;
-    public static double HOOD_MIN = 0.1;
-    public static double HOOD_MAX = 0.5;
+    public static double hoodCompScalar = 0.01; // the ratio between our error in velocity ~in the couple of hundreds and the change in hood angle 21-38 degrees;
+    public static double HOOD_MIN = 0.57;
+    public static double HOOD_MAX = 1;
     public static double INCREASE = 10; // extremely jank increment and  decrement
 
     // @Log.Number(name = "hood calculated Pos")
-    public static double hoodTargetPos = 0.5;
+    public static double hoodTargetPos = 0.9;
 
     public static double actualTarget = 0; // target  for manual velocity tuning
     public static double launcherVelocity = 1500;
@@ -165,7 +165,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
     // So, P is probably in the range of .001-ish.
     // For a velocity-targeting PIDF, we probably want an I value, not a D value.
     // 11/24/26 auto-tuned with scripts/launcher.ts (was 0.0024, 0.00013, 0.0, 0)
-    public static PIDFCoefficients launchPID = new PIDFCoefficients(0.00384, 0.000208, 0.0, 0);
+    public static PIDFCoefficients launchPID = new PIDFCoefficients(0.001, 0.0001, 0.0, 0);
     private Hardware hardware;
     // Stuff used for the Feed Forward function.
     // This one is highly variable, based on the amount of friction in the system
@@ -180,7 +180,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
     public static double kVelocityConstant = 0.0055;
     // Only integrate while within this many ticks/sec of target, so spin-up from rest doesn't
     // wind up I and overshoot (it overshot to ~1380 t/s on a 1200 target without this).
-    public static double LAUNCHER_I_ZONE = 150;
+    public static double LAUNCHER_I_ZONE = 50;
     public static double MotorResistance = 12 / 9.2;
 
     public static double GetFrictionConstant(boolean inMotion) {
@@ -257,7 +257,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
         } else {
             angle = absoluteAngle - robotHead;
         }
-        return MathUtils.normalizeDeltaRadians(angle + Math.PI);
+        return MathUtils.normalizeDeltaRadians(angle);
     }
 
     //returns the distance from the selected hive target in inches
@@ -407,13 +407,13 @@ public class TurretSubsystem implements Loggable, Subsystem {
     // returns the final position in servo position (0-1) that we want our hood servo to be at after velocity compensation
     public double getHoodAutoPos() {
         hoodAutoPos =
-            /*hoodTargetPos commented out for manual testing*/ hoodTargetPos +
+            /*hoodTargetPos commented out for manual testing*/ manualHoodPos +
             (error * hoodCompScalar) / HOOD_POSITION_TO_ANGLE_CONSTANT; // takes our target and subtracts our error times a scalar
         return clamp(hoodAutoPos, HOOD_MIN, HOOD_MAX); // clamp it again so it doesnt try and unionize (i think you only need to clamp it once but by doing it twice both the compensated and uncompensated values are actually usable)
     }
 
     public void setHoodAutoPos() {
-        setHoodPos(hoodAutoPos);
+        setHoodPos(getHoodAutoPos());
     }
 
     @Override
