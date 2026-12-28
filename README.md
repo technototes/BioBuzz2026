@@ -7,18 +7,23 @@
 - [ ] Retune Launcher PID
 - [ ] Check Turret Positions
 - [ ] Distance Regression
-- [ ] Tree Map turret target
-- [ ] Iterative SOTM code
+- [ ] Transfer sensing
 - [ ] Limelight from Cardinal
 - [ ] Limelight commands
   - [ ] Is the hive tipped?
   - [ ] Chase pollen
   - [ ] Limelight relocalization
-- [ ] Transfer sensing
+- [ ] Tree Map turret target
+- [ ] Iterative SOTM code
 - [ ] Auto tuning
 - [ ] Larger bot relocalization
 - [ ] Adjust paths for bigger bot
 - [ ] LimeLight-aware pathing
+
+## Limelight notes
+
+Blue AprilTags: 38-41, 42-45 for the two sides of the hive
+Red AprilTags: 30-33, 34-37 for the two sides of the hive
 
 ## NOTICE
 
