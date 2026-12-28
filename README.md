@@ -1,22 +1,23 @@
 # BlueJay Work List:
 
-- [ ] Move turret to V2
-- [ ] Swap Pulleys
-- [ ] Check Wiring
-- [ ] Pedro Tuner
-- [ ] Retune Launcher PID
+- [x] Move turret to V2
+- [x] Swap Pulleys
+- [x] Check Wiring
+- [x] Pedro Tuner
+- [x] Retune Launcher PID
 - [ ] Check Turret Positions
 - [ ] Distance Regression
 - [ ] Transfer sensing
 - [ ] Limelight from Cardinal
 - [ ] Limelight commands
-  - [ ] Is the hive tipped?
+  - [x] Is the hive tipped?
+    - [ ] Make an actually command (already a method)
   - [ ] Chase pollen
   - [ ] Limelight relocalization
 - [ ] Tree Map turret target
 - [ ] Iterative SOTM code
 - [ ] Auto tuning
-- [ ] Larger bot relocalization
+- [x] Larger bot relocalization
 - [ ] Adjust paths for bigger bot
 - [ ] LimeLight-aware pathing
 
