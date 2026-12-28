@@ -165,7 +165,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
     // So, P is probably in the range of .001-ish.
     // For a velocity-targeting PIDF, we probably want an I value, not a D value.
     // 11/24/26 auto-tuned with scripts/launcher.ts (was 0.0024, 0.00013, 0.0, 0)
-    public static PIDFCoefficients launchPID = new PIDFCoefficients(0.001, 0.0001, 0.0, 0);
+    public static PIDFCoefficients launchPID = new PIDFCoefficients(0.0005, 0.0018, 0.0, 0);
     private Hardware hardware;
     // Stuff used for the Feed Forward function.
     // This one is highly variable, based on the amount of friction in the system
@@ -180,7 +180,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
     public static double kVelocityConstant = 0.0055;
     // Only integrate while within this many ticks/sec of target, so spin-up from rest doesn't
     // wind up I and overshoot (it overshot to ~1380 t/s on a 1200 target without this).
-    public static double LAUNCHER_I_ZONE = 50;
+    public static double LAUNCHER_I_ZONE = 40;
     public static double MotorResistance = 12 / 9.2;
 
     public static double GetFrictionConstant(boolean inMotion) {
