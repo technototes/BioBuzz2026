@@ -70,7 +70,7 @@ public class Hardware implements Loggable {
     }
 
     // Reading voltage is a slow, uncached command to each hub, so only do it a few times a second.
-    public static double VOLTAGE_REFRESH_MS = 200;
+    public static double VOLTAGE_REFRESH_MS = 100;
     private final ElapsedTime voltageTimer = new ElapsedTime();
     private double cachedVoltage = 0;
 

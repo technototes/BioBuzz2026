@@ -35,7 +35,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
     Pose HIVE_TARGET2 = new Pose(60, 90);
 
     public static boolean turretSOTM = true;
-    public static boolean velocitySOTM = false;
+    public static boolean velocitySOTM = true;
     public static boolean hoodSOTM = false;
     public static boolean headingSOTM = false;
 
@@ -72,6 +72,9 @@ public class TurretSubsystem implements Loggable, Subsystem {
     @Log.Number(name = "Robot Heading")
     public static double robotHead = 0;
 
+    @Log.Number
+    public static double Pow = 0;
+
     //@Log.Number(name = "Turret Heading")
     public static double turretHead = 0;
 
@@ -96,7 +99,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
 
     public static double HOOD_INCREMENT = 0.01; // amount to manually adjust hood by for tuning
     public static double HOOD_POSITION_TO_ANGLE_CONSTANT = 43.42105; // did math to get this it is how the position relates to the angle in degrees
-    public static double hoodCompScalar = 0.01; // the ratio between our error in velocity ~in the couple of hundreds and the change in hood angle 21-38 degrees;
+    public static double hoodCompScalar = 0.00; // the ratio between our error in velocity ~in the couple of hundreds and the change in hood angle 21-38 degrees;
     public static double HOOD_MIN = 0.57;
     public static double HOOD_MAX = 1;
     public static double INCREASE = 10; // extremely jank increment and  decrement
@@ -110,14 +113,14 @@ public class TurretSubsystem implements Loggable, Subsystem {
     //@Log.Number(name = "Auto Velocity")
     public static double autoVelocity = 2000;
 
-    public static double HOOD_REGRESSION_A = -0.000211401; // 0.00000232206; // slope of hood regression
-    public static double HOOD_REGRESSION_B = 0.0260897; // -0.0003136;
-    public static double HOOD_REGRESSION_C = 0.233456; // 0.0153873;
+    public static double HOOD_REGRESSION_A = -0.0000111607; // 0.00000232206; // slope of hood regression
+    public static double HOOD_REGRESSION_B = 0.0145536; // -0.0003136;
+    public static double HOOD_REGRESSION_C = 0.22942; // 0.0153873;
     //  public static double HOOD_REGRESSION_D = -0.315317;
     //  public static double HOOD_REGRESSION_E = 3.07; // offset to the slope (y intercept)
-    public static double LAUNCHER_REGRESSION_A = -0.0662139; //0.00657618; // slope of launcher regression
-    public static double LAUNCHER_REGRESSION_B = 9.58113; //-0.960648;
-    public static double LAUNCHER_REGRESSION_C = 840; //51.54356;
+    public static double LAUNCHER_REGRESSION_A = -0.0558036; //0.00657618; // slope of launcher regression
+    public static double LAUNCHER_REGRESSION_B = 16.08929; //-0.960648;
+    public static double LAUNCHER_REGRESSION_C = 1294; //51.54356;
 
     // public static double LAUNCHER_REGRESSION_D = -1197.91667; // offset to the launcher regression slope (y-intercept)
 
@@ -165,7 +168,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
     // So, P is probably in the range of .001-ish.
     // For a velocity-targeting PIDF, we probably want an I value, not a D value.
     // 11/24/26 auto-tuned with scripts/launcher.ts (was 0.0024, 0.00013, 0.0, 0)
-    public static PIDFCoefficients launchPID = new PIDFCoefficients(0.0005, 0.0018, 0.0, 0);
+    public static PIDFCoefficients launchPID = new PIDFCoefficients(0.001, 0.0018, 0.0, 0);
     private Hardware hardware;
     // Stuff used for the Feed Forward function.
     // This one is highly variable, based on the amount of friction in the system
@@ -180,7 +183,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
     public static double kVelocityConstant = 0.0055;
     // Only integrate while within this many ticks/sec of target, so spin-up from rest doesn't
     // wind up I and overshoot (it overshot to ~1380 t/s on a 1200 target without this).
-    public static double LAUNCHER_I_ZONE = 40;
+    public static double LAUNCHER_I_ZONE = 100;
     public static double MotorResistance = 12 / 9.2;
 
     public static double GetFrictionConstant(boolean inMotion) {
@@ -202,6 +205,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
             CommandScheduler.register(this);
             gamepad = null;
             launcher.setDirection(DcMotorSimple.Direction.REVERSE);
+            launcher.coast();
             // The encoder is on the OctoQuad, so the hub must not try to use its own encoder port
             launcher.setRunMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         } else {
@@ -267,7 +271,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
 
         double Distance = robotPose.distance(targetPose);
 
-        return clamp(Distance, 24, 48);
+        return clamp(Distance, 24, 75);
     }
 
     //returns the distance from the sotm target made the clamp slightly bigger cause why not ig
@@ -277,7 +281,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
 
         double sotmDistance = robotPose.distance(sotmTargetPose);
 
-        return clamp(sotmDistance, 24, 48);
+        return clamp(sotmDistance, 24, 75);
     }
 
     // increment ignore how sus this implementation is btw
@@ -436,6 +440,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
 
         // Add an item to the array and update the index for the next update to the 'circular' array
         double power = pidfController.update(currentVelo);
+        Pow = pidfController.update(currentVelo);
         long writeStart = System.nanoTime();
         setLauncherPower(checkFlywheelEncoder(power));
         LoopTimes.launcherWrite = LoopTimes.average(LoopTimes.launcherWrite, writeStart);
@@ -507,13 +512,13 @@ public class TurretSubsystem implements Loggable, Subsystem {
     //gets our x velocity in in/s clamping it to not make the launcher have a seizure
     public double getXVelo() {
         xVelo = robot.follower.velocity().vx;
-        return clamp(xVelo, -50, 50);
+        return clamp(xVelo, -100, 100);
     }
 
     //gets our y velocity in in/s clamping it to not make the launcher have a seizure
     public double getYVelo() {
         yVelo = robot.follower.velocity().vy;
-        return clamp(yVelo, -50, 50);
+        return clamp(yVelo, -100, 100);
     }
 
     public double getTwist() {
