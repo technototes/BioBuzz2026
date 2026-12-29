@@ -51,7 +51,7 @@ public class PedroConstants {
         c.globalDistanceUnit.set(DistanceUnit.INCH);
         c.offsetUnits.set(DistanceUnit.INCH);
         c.i2cRecoveryMode.set(OctoQuad.I2cRecoveryMode.MODE_1_PERIPH_RST_ON_FRAME_ERR);
-        c.headingScalar.set(1.01828);
+        c.headingScalar.set(1.01421);
     });
 
     public static ForesightConfig foresightConfig = new ForesightConfig(c -> {

@@ -114,14 +114,14 @@ public class TurretSubsystem implements Loggable, Subsystem {
     //@Log.Number(name = "Auto Velocity")
     public static double autoVelocity = 2000;
 
-    public static double HOOD_REGRESSION_A = -0.0000111607; // 0.00000232206; // slope of hood regression
-    public static double HOOD_REGRESSION_B = 0.0145536; // -0.0003136;
-    public static double HOOD_REGRESSION_C = 0.22942; // 0.0153873;
+    public static double HOOD_REGRESSION_A = -0.0000295827; // 0.00000232206; // slope of hood regression
+    public static double HOOD_REGRESSION_B = 0.0108472; // -0.0003136;
+    public static double HOOD_REGRESSION_C = 0.411824; // 0.0153873;
     //  public static double HOOD_REGRESSION_D = -0.315317;
     //  public static double HOOD_REGRESSION_E = 3.07; // offset to the slope (y intercept)
-    public static double LAUNCHER_REGRESSION_A = -0.0558036; //0.00657618; // slope of launcher regression
-    public static double LAUNCHER_REGRESSION_B = 16.08929; //-0.960648;
-    public static double LAUNCHER_REGRESSION_C = 1294; //51.54356;
+    public static double LAUNCHER_REGRESSION_A = 0.0265251; //0.00657618; // slope of launcher regression
+    public static double LAUNCHER_REGRESSION_B = 3.85342; //-0.960648;
+    public static double LAUNCHER_REGRESSION_C = 1577.11256; //51.54356;
 
     // public static double LAUNCHER_REGRESSION_D = -1197.91667; // offset to the launcher regression slope (y-intercept)
 
@@ -392,7 +392,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
     }
 
     // returns the target angle we want our hood to be at in degrees before we compensate for velocity
-    public double getHoodTargetPos() {
+    public double getOldHoodTargetPos() {
         double x = hoodSOTM ? sotmDistanceToTarget : distanceToTarget;
 
         hoodTargetPos =
@@ -403,7 +403,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
         return hoodTargetPos;
     }
 
-    public double getHoodInterpolated() {
+    public double getHoodTargetPos() {
         double dist = hoodSOTM ? sotmDistanceToTarget : distanceToTarget;
         return interpolator.getHoodForDistance(dist);
     }
@@ -419,7 +419,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
     // returns the final position in servo position (0-1) that we want our hood servo to be at after velocity compensation
     public double getHoodAutoPos() {
         hoodAutoPos =
-            /*hoodTargetPos commented out for manual testing*/ manualHoodPos +
+            /*hoodTargetPos commented out for manual testing*/ hoodTargetPos +
             (error * hoodCompScalar) / HOOD_POSITION_TO_ANGLE_CONSTANT; // takes our target and subtracts our error times a scalar
         return clamp(hoodAutoPos, HOOD_MIN, HOOD_MAX); // clamp it again so it doesnt try and unionize (i think you only need to clamp it once but by doing it twice both the compensated and uncompensated values are actually usable)
     }
@@ -441,8 +441,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
         autoVelocity = getAutoVelocity();
         distanceToTarget = getDistance();
         hoodAutoPos = getHoodAutoPos();
-        getHoodTargetPos();
-        getHoodAutoPos();
+        hoodTargetPos = getHoodTargetPos();
         sotmDistanceToTarget = getSotmDistance();
         error = pidfController.getLastError();
 
@@ -497,7 +496,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
     }
 
     // takes distance and returns AUTO_VELOCITY by plugging it into the regression
-    public double getAutoVelocity() {
+    public double getOldAutoVelocity() {
         double x = velocitySOTM ? sotmDistanceToTarget : distanceToTarget;
 
         autoVelocity =
@@ -510,7 +509,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
         return autoVelocity;
     }
 
-    public double getInterpolatedVelocity() {
+    public double getAutoVelocity() {
         double dist = velocitySOTM ? sotmDistanceToTarget : distanceToTarget;
         return interpolator.getSpeedForDistance(dist);
     }
