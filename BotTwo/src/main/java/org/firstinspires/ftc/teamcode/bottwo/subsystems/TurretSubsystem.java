@@ -26,6 +26,7 @@ import org.firstinspires.ftc.teamcode.bottwo.Hardware;
 import org.firstinspires.ftc.teamcode.bottwo.Robot;
 import org.firstinspires.ftc.teamcode.bottwo.Setup;
 import org.firstinspires.ftc.teamcode.bottwo.helpers.LoopTimes;
+import org.firstinspires.ftc.teamcode.bottwo.helpers.TurretInterpolator;
 
 @Configurable
 public class TurretSubsystem implements Loggable, Subsystem {
@@ -185,6 +186,8 @@ public class TurretSubsystem implements Loggable, Subsystem {
     // wind up I and overshoot (it overshot to ~1380 t/s on a 1200 target without this).
     public static double LAUNCHER_I_ZONE = 100;
     public static double MotorResistance = 12 / 9.2;
+
+    public TurretInterpolator interpolator = new TurretInterpolator();
 
     public static double GetFrictionConstant(boolean inMotion) {
         return inMotion ? kDynamicFriction : kStaticFriction;
@@ -400,6 +403,11 @@ public class TurretSubsystem implements Loggable, Subsystem {
         return hoodTargetPos;
     }
 
+    public double getHoodInterpolated() {
+        double dist = hoodSOTM ? sotmDistanceToTarget : distanceToTarget;
+        return interpolator.getHoodForDistance(dist);
+    }
+
     //returns the target servo position for our hood before we compensate for velocity
     /* public double getHoodTargetPos() {
         hoodTargetPos =
@@ -447,19 +455,24 @@ public class TurretSubsystem implements Loggable, Subsystem {
     }
 
     // Returns the power that is safe to use: 0 if the flywheel encoder doesn't seem to be working
+    // The real reason for this is because the octoquad sometimes cuts out, apparently. If that's
+    // the case, this is a bunch of AI generated safeguard code.
     private double checkFlywheelEncoder(double power) {
         if (!hasHardware) {
             return power;
         }
         // Never drive it backward: the speed has no sign, so the PID couldn't tell and would run away
         power = Math.max(0, power);
+        // If we're not setting the power very high, don't worry about a failed Octoquad read.
+        // Also, if the current velocity is high enough to be considered a successful read.
         if (power < NO_SPIN_POWER || currentVelo >= NO_SPIN_VELOCITY) {
             noSpinTimer.reset();
         } else if (noSpinTimer.milliseconds() > NO_SPIN_MS) {
+            // Only trigger a "Womp womp" if it's been offline for a "long time" [NO_SPIN_MS]
             noSpinFault = true;
         }
         if (noSpinFault) {
-            launcherStatus = "STOPPED: no encoder speed, check OctoQuad port 3";
+            launcherStatus = "STOPPED: no encoder speed, check the OctoQuad connection";
             return 0;
         }
         if (robot.localizer.msSinceGoodFlywheelRead() > MAX_STALE_READ_MS) {
@@ -495,6 +508,11 @@ public class TurretSubsystem implements Loggable, Subsystem {
         // LAUNCHER_REGRESSION_E; // comment when use SOTM
         //  LAUNCHER_REGRESSION_E_SOTM;
         return autoVelocity;
+    }
+
+    public double getInterpolatedVelocity() {
+        double dist = velocitySOTM ? sotmDistanceToTarget : distanceToTarget;
+        return interpolator.getSpeedForDistance(dist);
     }
 
     // Explicitly set the target velocity for the motors
