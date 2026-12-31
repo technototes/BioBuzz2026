@@ -25,6 +25,7 @@ import org.firstinspires.ftc.teamcode.bottwo.commands.TeleCommands;
 import org.firstinspires.ftc.teamcode.bottwo.commands.driving.DrivingCommands;
 import org.firstinspires.ftc.teamcode.bottwo.controls.DriverController;
 import org.firstinspires.ftc.teamcode.bottwo.controls.OperatorController;
+import org.firstinspires.ftc.teamcode.bottwo.helpers.LaunchLog;
 import org.firstinspires.ftc.teamcode.bottwo.helpers.LoopTimes;
 import org.firstinspires.ftc.teamcode.bottwo.helpers.StartingPosition;
 import org.firstinspires.ftc.teamcode.bottwo.subsystems.TurretSubsystem;
@@ -97,6 +98,7 @@ public class MainTele extends CommandOpMode implements Loggable {
             robot.follower.setHeading(Robot.endHead);
         }
         TeleCommands.Hold(robot);
+        LaunchLog.begin();
     }
 
     @Override
@@ -104,6 +106,8 @@ public class MainTele extends CommandOpMode implements Loggable {
         double ms = loopTimer.milliseconds();
         loopTimer.reset();
         hertz = hertz * 0.9 + (1000.0 / ms) * 0.1; // a way to smooth out the values slightly
+        // AI: Before the target changes below
+        LaunchLog.sample(hardware, robot, controlsDriver.launchButton.isPressed());
         //robot.follower.update(); // no need to call this since dt does it for us just adds i2c reads which are not great
         ptel.addData("targetvelo", TurretSubsystem.targetVelo);
         ptel.addData("currentvelo", TurretSubsystem.currentVelo);

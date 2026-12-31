@@ -9,6 +9,7 @@ import com.technototes.library.logger.Loggable;
 import org.firstinspires.ftc.teamcode.bottwo.Hardware;
 import org.firstinspires.ftc.teamcode.bottwo.Robot;
 import org.firstinspires.ftc.teamcode.bottwo.Setup;
+import org.firstinspires.ftc.teamcode.bottwo.commands.LaunchCommand;
 import org.firstinspires.ftc.teamcode.bottwo.commands.PedroDriver;
 import org.firstinspires.ftc.teamcode.bottwo.commands.TeleCommands;
 import org.firstinspires.ftc.teamcode.bottwo.commands.driving.DrivingCommands;
@@ -120,7 +121,8 @@ public class DriverController implements Loggable {
         intakeTrigger.whilePressed(TeleCommands.Intake(robot));
         intakeTrigger.whenReleased(TeleCommands.Reject(robot));
         intakeTrigger.whenReleased(TeleCommands.Hold(robot));
-        launchButton.whilePressed(TeleCommands.Feed(robot));
+        // Not whilePressed: that can run once more after the button is released
+        launchButton.whilePressedContinuous(new LaunchCommand(robot, launchButton::isPressed));
         launchButton.whenReleased(TeleCommands.Hold(robot));
         //gateButton.whenPressedReleased(TeleCommands.GateOpen(robot), TeleCommands.GateClose(robot));
     }

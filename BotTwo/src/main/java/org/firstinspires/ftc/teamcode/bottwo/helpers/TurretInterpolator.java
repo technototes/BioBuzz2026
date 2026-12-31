@@ -8,12 +8,12 @@ import com.technototes.library.util.Interpolation.InverseInterpolator;
 @Configurable
 public class TurretInterpolator {
 
-    public static double DEFAULT_SPEED = 1500;
+    public static double DEFAULT_SPEED = 964;
     public static double MIN_SPEED = 200;
-    public static double MAX_SPEED = 2700;
+    public static double MAX_SPEED = 1736;
 
     public static double DEFAULT_HOOD = 0.75;
-    public static double MIN_HOOD = 0.57;
+    public static double MIN_HOOD = 0.62;
     public static double MAX_HOOD = 1.0;
 
     InterpolatingTreeMap<Double, Double> distanceToSpeed;
@@ -29,19 +29,20 @@ public class TurretInterpolator {
             Interpolator.forDouble()
         );
 
-        // Distance to Speed observed values:
-        entry(24, 1700, 0.64);
-        entry(28, 1705, 0.70);
-        entry(32, 1710, 0.75);
-        entry(36, 1740, 0.79);
-        entry(40, 1770, 0.775);
-        entry(44, 1810, 0.79);
-        entry(52, 1850, 0.91);
-        entry(60, 1920, 0.98);
-        entry(68, 1950, 1.00);
+        // AI: Distance to Speed observed values. Speeds were observed with 12:28 launcher gearing, then
+        // multiplied by 9/14 for 16:24 (12/30/26) to keep the same wheel speed.
+        entry(24, 1093, 0.64);
+        entry(28, 1096, 0.70);
+        entry(32, 1099, 0.75);
+        entry(36, 1119, 0.79);
+        entry(40, 1138, 0.775);
+        entry(44, 1164, 0.79);
+        entry(52, 1189, 0.91);
+        entry(60, 1234, 0.98);
+        entry(68, 1254, 1.00);
         // This is the extreme
         // and it's just manually entered, not actually observed!
-        entry(75, 2000, 1.00);
+        entry(75, 1286, 1.00);
     }
 
     // Helper for interpolation data entry

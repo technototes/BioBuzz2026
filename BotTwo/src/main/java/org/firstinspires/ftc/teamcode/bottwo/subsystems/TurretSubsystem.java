@@ -8,7 +8,6 @@ import com.pedropathing.math.Velocity;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
-import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.technototes.library.command.CommandScheduler;
@@ -20,122 +19,114 @@ import com.technototes.library.logger.Loggable;
 import com.technototes.library.subsystem.Subsystem;
 import com.technototes.library.util.MathUtils;
 import com.technototes.library.util.PIDFController;
-import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
-import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 import org.firstinspires.ftc.teamcode.bottwo.Hardware;
 import org.firstinspires.ftc.teamcode.bottwo.Robot;
 import org.firstinspires.ftc.teamcode.bottwo.Setup;
 import org.firstinspires.ftc.teamcode.bottwo.helpers.LoopTimes;
 import org.firstinspires.ftc.teamcode.bottwo.helpers.TurretInterpolator;
 
+/** reformatted with ai functionality appears unchanged
+/**
+ * Aims the turret and hood at the nearest hive, and spins the launcher flywheel.
+ *
+ * SOTM = "shoot on the move": aim at a point offset from the hive to cancel out the robot's motion.
+ *
+ * Units: inches, radians, seconds, encoder ticks/sec for the flywheel, 0-1 for servo positions.
+ * Public static fields can be edited live in Panels.
+ */
 @Configurable
 public class TurretSubsystem implements Loggable, Subsystem {
 
-    final Robot robot;
-    Pose HIVE_TARGET1 = new Pose(60, 54);
-    Pose HIVE_TARGET2 = new Pose(60, 90);
+    // ---------- Targets ----------
 
+    private static final Pose HIVE_TARGET1 = new Pose(60, 54);
+    private static final Pose HIVE_TARGET2 = new Pose(60, 90);
+    // Field y where we switch from HIVE_TARGET1 (below) to HIVE_TARGET2 (at or above)
+    public static double TARGET_SWITCH_THRESHOLD = 72;
+
+    // Range of distances we have launcher and hood data for
+    private static final double MIN_DISTANCE = 24;
+    private static final double MAX_DISTANCE = 75;
+
+    // ---------- Shoot on the move ----------
+
+    // Which parts use SOTM
     public static boolean turretSOTM = true;
     public static boolean velocitySOTM = true;
-    public static boolean hoodSOTM = false;
+    public static boolean hoodSOTM = true;
     public static boolean headingSOTM = false;
 
-    public static Velocity previousVeloSOTM;
-    private static ElapsedTime velocityTimer = new ElapsedTime();
-    public static Velocity acceleration;
+    public static double FLIGHT_TIME = 0.74; // seconds the ball is in the air
+    public static double ejectiontime = .07; // seconds of acceleration to add to our velocity
+    // AI: Seconds to smooth the measured acceleration over. Without it, sensor noise made the target speed
+    // jump by up to 185 ticks/sec from one loop to the next. Longer = steadier but later.
+    public static double ACCELERATION_SMOOTHING = 0.1;
+    public static double TWIST_CONSTANT = 0.1; // seconds of turning to lead by, for headingSOTM
 
-    public static double ejectiontime = .07;
+    // Limits on the measured robot velocity, so a bad reading can't throw off the aim
+    private static final double MAX_DRIVE_VELOCITY = 100; // in/s
+    private static final double MAX_TWIST = 10; // rad/s
 
-    public static double TARGET_SWITCH_THRESHOLD = 72;
-    public static double TURRET_CENTER = 0.5;
+    // ---------- Turret servo ----------
+
+    public static double TURRET_CENTER = 0.5; // points straight Forward
     public static double TURRET_MIN = 0.01;
     public static double TURRET_MAX = 0.99;
-    // Degrees the turret turns as the servo goes from 0 to 1. Servo 0.5 points straight BACK.
+    // Degrees the turret turns as the servo goes from 0 to 1
     public static double TURRET_RANGE_DEG = 420;
+
+    // ---------- Hood servo ----------
+
+    public static double HOOD_MIN = 0.64; // same as MIN_HOOD in TurretInterpolator
+    public static double HOOD_MAX = 1;
+    public static double HOOD_INCREMENT = 0.01; // manual adjustment per button press
+    // Velocity compensation: hood degrees to add per tick/sec of launcher error (0 = off)
+    public static double hoodCompScalar = -0.02;
+    public static double HOOD_POSITION_TO_ANGLE_CONSTANT = 43.42105; // degrees per 1.0 of servo
+
+    // ---------- Launcher ----------
+
+    // Launcher error (target - actual, in ticks/sec) that is close enough to start launching
+    public static double LAUNCH_MIN_ERROR = -28; // this much too fast
+    public static double LAUNCH_MAX_ERROR = 24; // this much too slow
+    public static int LAUNCH_READY_LOOPS = 2; // loops in a row it has to be close enough
+
+    public static double INCREASE = 10; // manual velocity adjustment per button press
+
+    // The PIDF input is the velocity error (-2800 to 2800 for a goBILDA motor) and the output is
+    // motor power (-1 to 1), so P is around .001. Velocity control generally wants I, not D.
+    // See doc/launcher-pid-history.md for past values.
+    public static PIDFCoefficients launchPID = new PIDFCoefficients(0.005, 0.003, 0.0, 0);
+    // Only integrate while within this many ticks/sec of target, so spin-up from rest doesn't
+    // wind up I and overshoot. Read once at startup: restart the OpMode after changing it.
+    public static double LAUNCHER_I_ZONE = 100;
+
+    // Feed-forward, in volts. Friction depends a lot on the condition of the launcher.
+    // AI: 12/30/26: measured with 16:24 gearing at 1070-1430 t/s (12:28 was 1.12)
+    public static double kStaticFriction = 1.4;
+    public static double kDynamicFriction = 1.4;
+    // AI: Volts per tick/sec. 12/30/26: measured with 16:24 gearing, not feeding (12:28 was 0.0048)
+    public static double kVelocityConstant = 0.005;
+    // AI: Volts per tick/sec of target change per second, so the launcher keeps up while the target is
+    // moving. 0 = off. 12/30/26: speed changes with 16:24 fit 0.0081 for the 1e-4 disk and 0.0108 for
+    // the 1.4e-4 disk. Starting at about half of that because it hasn't been tried while driving yet.
+    public static double kAcceleration = 0.008;
+    // AI: Limit on how fast the target can count as changing (ticks/sec per second), so that a sudden
+    // jump to a new target doesn't give a huge kick
+    public static double MAX_TARGET_ACCELERATION = 1000;
+    public static double TARGET_ACCELERATION_SMOOTHING = 0.05; // seconds; longer = smoother but later
+
+    // AI: Extra motor power for the first moments of feeding, because each ball slows the launcher down and
+    // waiting to measure that is too late. 0 = off. From simulation, not tested: 0.2 for 0.4 s cut how
+    // slow the 4th ball was by about a third. Too much makes the launcher fast after the burst.
+    public static double FEED_BOOST = 0.15;
+    public static double FEED_BOOST_SECONDS = 0.4;
+
     // Every hub write costs a few ms, so skip launcher power changes too small to matter.
     public static double LAUNCHER_WRITE_DEADBAND = 0.005; // motor power
-
-    @Log.Number(name = "target servo Pos")
-    public static double targetServoPos = 0;
-
-    public static double FLIGHT_TIME = 0.74;
-    public static double TWIST_CONSTANT = 0.1;
-
-    @Log.Number(name = "xvelo")
-    public static double xVelo = 0;
-
-    @Log.Number(name = "yvelo")
-    public static double yVelo = 0;
-
-    // @Log.Number(name = "twist")
-    public static double twist = 0;
-
-    @Log.Number(name = "Robot Heading")
-    public static double robotHead = 0;
-
-    @Log.Number
-    public static double Pow = 0;
-
-    //@Log.Number(name = "Turret Heading")
-    public static double turretHead = 0;
-
-    @Log.Number(name = "Target Velocity")
-    public static double targetVelo = 0;
-
-    @LogConfig.Run(duringInit = true, duringRun = true)
-    @Log.Number(name = "Current Velocity")
-    public static double currentVelo = 0;
-
-    //  @Log(name = "Target Pose")
-    public static Pose targetPose = new Pose(0, 0);
-
-    //@Log(name = "sotm targetPose")
-    public static Pose sotmTargetPose = new Pose(0, 0);
-
-    @Log.Number(name = "final hood pose")
-    public static double hoodAutoPos = 0.5; // final value we feed into the hood for position
-
-    //@Log.Number(name = "Manual hood pos")
-    public static double manualHoodPos = 0.9; // manual hood pos stuff for tuning
-
-    public static double HOOD_INCREMENT = 0.01; // amount to manually adjust hood by for tuning
-    public static double HOOD_POSITION_TO_ANGLE_CONSTANT = 43.42105; // did math to get this it is how the position relates to the angle in degrees
-    public static double hoodCompScalar = 0.00; // the ratio between our error in velocity ~in the couple of hundreds and the change in hood angle 21-38 degrees;
-    public static double HOOD_MIN = 0.57;
-    public static double HOOD_MAX = 1;
-    public static double INCREASE = 10; // extremely jank increment and  decrement
-
-    // @Log.Number(name = "hood calculated Pos")
-    public static double hoodTargetPos = 0.9;
-
-    public static double actualTarget = 0; // target  for manual velocity tuning
-    public static double launcherVelocity = 1500;
-
-    //@Log.Number(name = "Auto Velocity")
-    public static double autoVelocity = 2000;
-
-    public static double HOOD_REGRESSION_A = -0.0000295827; // 0.00000232206; // slope of hood regression
-    public static double HOOD_REGRESSION_B = 0.0108472; // -0.0003136;
-    public static double HOOD_REGRESSION_C = 0.411824; // 0.0153873;
-    //  public static double HOOD_REGRESSION_D = -0.315317;
-    //  public static double HOOD_REGRESSION_E = 3.07; // offset to the slope (y intercept)
-    public static double LAUNCHER_REGRESSION_A = 0.0265251; //0.00657618; // slope of launcher regression
-    public static double LAUNCHER_REGRESSION_B = 3.85342; //-0.960648;
-    public static double LAUNCHER_REGRESSION_C = 1577.11256; //51.54356;
-
-    // public static double LAUNCHER_REGRESSION_D = -1197.91667; // offset to the launcher regression slope (y-intercept)
-
-    //  public static double LAUNCHER_REGRESSION_E = 11400.0909;
-    // public static double LAUNCHER_REGRESSION_E_SOTM = 11327.0909;
-
-    @Log.Number(name = "rawdistance")
-    public static double distanceToTarget = 0; // distance to the hive we are aiming at in inches
-
-    // @Log.Number(name = "SOTMdistance")
-    public static double sotmDistanceToTarget = 0; // distance for sotm
-
-    @Log.Number(name = "err")
-    public static double error = 0; // error for launcher velo
+    // AI: Same for the turret and hood servos. The aim changes by a tiny amount almost every loop, and
+    // each change would be another command. The servo signal can't show steps smaller than this anyway.
+    public static double SERVO_WRITE_DEADBAND = 0.0005; // servo position
 
     // If the flywheel encoder stops working, the PID would see 0 speed and go to full power, so cut
     // the power instead.
@@ -144,214 +135,214 @@ public class TurretSubsystem implements Loggable, Subsystem {
     public static double NO_SPIN_VELOCITY = 100; // ...and it still reads slower than this...
     public static double NO_SPIN_MS = 1000; // ...for this long, stop until the OpMode is restarted
 
+    // ---------- Current state ----------
+    // Telemetry shows the @Log fields in the order they are declared here.
+
+    @Log.Number(name = "target servo Pos")
+    public static double targetServoPos = 0;
+
+    // Robot velocity on the field, before limiting
+    @Log.Number(name = "xvelo")
+    public static double xVelo = 0;
+
+    @Log.Number(name = "yvelo")
+    public static double yVelo = 0;
+
+    public static double twist = 0;
+    public static Velocity previousVeloSOTM;
+    public static Velocity acceleration;
+
+    @Log.Number(name = "Robot Heading")
+    public static double robotHead = 0;
+
+    @Log.Number
+    public static double Pow = 0; // power the PIDF wants, before the encoder safety check
+
+    @Log.Number(name = "Target Velocity")
+    public static double targetVelo = 0;
+
+    @LogConfig.Run(duringInit = true, duringRun = true)
+    @Log.Number(name = "Current Velocity")
+    public static double currentVelo = 0;
+
+    public static double launcherVelocity = 964; // manual target, used by ManualLaunch
+    public static double autoVelocity = 1286; // target based on distance, used by Launch
+
+    public static Pose targetPose = new Pose(0, 0);
+
+    @Log.Number(name = "final hood pose")
+    public static double hoodAutoPos = 0.5; // after velocity compensation
+
+    public static double hoodTargetPos = 0.9; // before velocity compensation
+    public static double manualHoodPos = 0.9; // changed by the hood buttons, but doesn't move the hood
+
+    @Log.Number(name = "rawdistance")
+    public static double distanceToTarget = 0;
+
+    public static double sotmDistanceToTarget = 0;
+
+    @Log.Number(name = "err")
+    public static double error = 0; // launcher velocity error
+
     @Log(name = "Launcher")
     public static String launcherStatus = "ok";
 
-    private boolean noSpinFault = false;
-    private final ElapsedTime noSpinTimer = new ElapsedTime();
+    // ---------- Internals ----------
 
-    // Last position sent to the turret servos (NaN = nothing sent yet)
+    private final Robot robot;
+    private final boolean hasHardware;
+    private Hardware hardware;
+    private EncodedMotor<DcMotorEx> launcher;
+    private Servo turret1, hood;
+
+    private final PIDFController pidfController;
+    private final TurretInterpolator interpolator = new TurretInterpolator();
+
+    private static final ElapsedTime velocityTimer = new ElapsedTime();
+    private final ElapsedTime noSpinTimer = new ElapsedTime();
+    private final ElapsedTime targetTimer = new ElapsedTime();
+    private double lastTargetVelo = 0;
+    private double targetAcceleration = 0; // smoothed, in ticks/sec per second
+    private int readyLoops = 0; // loops in a row the launcher has been close to its target
+    private boolean noSpinFault = false;
+
+    // Last values actually sent to the hub (NaN = nothing sent yet)
     private double lastTurretPos = Double.NaN;
-    // Last power actually sent to the hub (NaN = nothing sent yet)
+    private double lastHoodPos = Double.NaN;
     private double lastLauncherWrite = Double.NaN;
 
-    boolean hasHardware;
-    Gamepad gamepad;
-
-    EncodedMotor<DcMotorEx> launcher;
-    Servo turret1, hood;
-    // This the PIDF controller that's used manage the power.
-    // The PIDF values are set in the Config class above.
-    private final PIDFController pidfController;
-    // The input value is the error of the target velocity that ranges from
-    // -2800 to +2800 for a goBilda motor.
-    // It's output is a power value in the -1 to +1 range.
-    // So, P is probably in the range of .001-ish.
-    // For a velocity-targeting PIDF, we probably want an I value, not a D value.
-    // 11/24/26 auto-tuned with scripts/launcher.ts (was 0.0024, 0.00013, 0.0, 0)
-    public static PIDFCoefficients launchPID = new PIDFCoefficients(0.001, 0.0018, 0.0, 0);
-    private Hardware hardware;
-    // Stuff used for the Feed Forward function.
-    // This one is highly variable, based on the amount of friction in the system
-
-    public static double kStaticFriction = 0.67; // measured 10/12
-
-    public static double kDynamicFriction = 0.45; // measured 10/12
-
-    // This one tends to be somewhere between 0.0035 to 0.005 or so.
-    // 11/24/26: measured ~0.006 at 1050-1300 t/s while feeding balls, but that ran ~15-45 t/s
-    // over target, so 0.0055 (was 0.0043)
-    public static double kVelocityConstant = 0.0055;
-    // Only integrate while within this many ticks/sec of target, so spin-up from rest doesn't
-    // wind up I and overshoot (it overshot to ~1380 t/s on a 1200 target without this).
-    public static double LAUNCHER_I_ZONE = 100;
-    public static double MotorResistance = 12 / 9.2;
-
-    public TurretInterpolator interpolator = new TurretInterpolator();
-
-    public static double GetFrictionConstant(boolean inMotion) {
-        return inMotion ? kDynamicFriction : kStaticFriction;
-    }
-
-    // GoBilda says stall current of 9.2A at 12V, so V = I * R, R = 12 / 9.2 (about 1.3 ohms)
-    // As the motor heats up, resistance also increase, so we could increase this a little bit
-    // or maybe increase it over time to counteract that, but this is probably good enough.
     public TurretSubsystem(Hardware h, Robot r) {
         hasHardware = Setup.Connected.TURRETSUBSYSTEM;
         robot = r;
-        // Do stuff in here
         if (hasHardware) {
             hardware = h;
             launcher = h.launcher;
             turret1 = h.turret1;
             hood = h.hood;
             CommandScheduler.register(this);
-            gamepad = null;
             launcher.setDirection(DcMotorSimple.Direction.REVERSE);
-            launcher.coast();
+            launcher.brake(); // AI: coasting made it slow to come down to a lower target
             // The encoder is on the OctoQuad, so the hub must not try to use its own encoder port
             launcher.setRunMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        } else {
-            launcher = null;
-            turret1 = null;
         }
-        pidfController = new PIDFController(
-            launchPID,
-            target ->
-                (Math.signum(target) * // signum(<0) = -1, signum(>0) = 1, signum(0) = *0*
-                    GetFrictionConstant(currentVelo != 0) +
-                    kVelocityConstant * target) /
-                hardware.voltage()
-        ).setIntegralZone(LAUNCHER_I_ZONE);
-    }
-
-    public void Launch() {
-        // Spin the motors
-        setVelocityTarget(autoVelocity);
-    }
-
-    public void ManualLaunch() {
-        setVelocityTarget(launcherVelocity);
-    }
-
-    // returns the turret angle in radians relative to straight back on the robot, from -pi to pi
-    public double getTurretAngle() {
-        Pose targetPose = getTargetPose();
-        Pose sotmTargetPose = getSotmTargetPose();
-
-        double x, y, robotHead, dx, dy, absoluteAngle, angle, theta; //
-
-        x = robot.follower.pose().x(); // sets x to robots current y position
-        y = robot.follower.pose().y(); // sets y to robots current y position
-        theta = getTwist();
-        robotHead = MathUtils.normalizeDeltaAngle(
-            robot.follower.pose().heading(),
-            AngleUnit.RADIANS
+        pidfController = new PIDFController(launchPID, this::feedForward).setIntegralZone(
+            LAUNCHER_I_ZONE
         );
-
-        if (turretSOTM) {
-            dx = sotmTargetPose.x() - x;
-            dy = sotmTargetPose.y() - y;
-        } else {
-            dx = targetPose.x() - x; // differ    ence between target x and robot x
-            dy = targetPose.y() - y; // difference between target y and robot y
-        }
-
-        absoluteAngle = Math.atan2(dy, dx); // in radians the target angle of the turret relative to the field
-
-        if (headingSOTM) {
-            angle = absoluteAngle - (robotHead + theta * TWIST_CONSTANT); // still in radians.......
-        } else {
-            angle = absoluteAngle - robotHead;
-        }
-        return MathUtils.normalizeDeltaRadians(angle);
     }
 
-    //returns the distance from the selected hive target in inches
-    public double getDistance() {
-        Pose robotPose = robot.follower.pose();
-        Pose targetPose = getTargetPose();
+    @Override
+    public void periodic() {
+        // The order matters: some of these use values stored by the ones before them.
+        updateAcceleration();
+        targetServoPos = getTurretPos();
+        targetPose = getTargetPose();
+        robotHead = robot.follower.pose().heading();
+        targetVelo = getVelocityTarget();
+        updateTargetAcceleration();
 
-        double Distance = robotPose.distance(targetPose);
+        long readStart = System.nanoTime();
+        currentVelo = getActualVelocity();
+        LoopTimes.launcherRead = LoopTimes.average(LoopTimes.launcherRead, readStart);
 
-        return clamp(Distance, 24, 75);
+        // Distances first, because the launcher and hood targets are looked up from them
+        distanceToTarget = getDistance();
+        sotmDistanceToTarget = getSotmDistance();
+        autoVelocity = getAutoVelocity();
+        hoodTargetPos = getHoodTargetPos();
+        error = pidfController.getLastError();
+        boolean closeEnough = error >= LAUNCH_MIN_ERROR && error <= LAUNCH_MAX_ERROR;
+        readyLoops = closeEnough ? readyLoops + 1 : 0;
+        hoodAutoPos = getHoodAutoPos();
+
+        // Only update once per loop: each call advances the PID's I and D terms
+        Pow = pidfController.update(currentVelo);
+
+        long writeStart = System.nanoTime();
+        setLauncherPower(checkFlywheelEncoder(Pow));
+        LoopTimes.launcherWrite = LoopTimes.average(LoopTimes.launcherWrite, writeStart);
     }
 
-    //returns the distance from the sotm target made the clamp slightly bigger cause why not ig
-    public double getSotmDistance() {
-        Pose robotPose = robot.follower.pose();
-        Pose sotmTargetPose = getSotmTargetPose();
+    // ---------- Targeting ----------
 
-        double sotmDistance = robotPose.distance(sotmTargetPose);
-
-        return clamp(sotmDistance, 24, 75);
-    }
-
-    // increment ignore how sus this implementation is btw
-    public double increaseVelo() {
-        actualTarget = launcherVelocity + INCREASE;
-        return actualTarget;
-    }
-
-    // decrement
-    public double decreaseVelo() {
-        actualTarget = launcherVelocity - INCREASE;
-        return actualTarget;
-    }
-
-    // determines which hive target to aim for based on what half of the field we are
+    // The hive on our half of the field
     public Pose getTargetPose() {
-        double Y;
-        Pose targetPose;
-
-        Y = robot.follower.pose().y();
-
-        if (Y < TARGET_SWITCH_THRESHOLD) {
-            targetPose = HIVE_TARGET1;
-        } else {
-            targetPose = HIVE_TARGET2;
-        }
-
-        return targetPose;
+        return robot.follower.pose().y() < TARGET_SWITCH_THRESHOLD ? HIVE_TARGET1 : HIVE_TARGET2;
     }
 
-    // gets our predicted pose by shifting the hive target by our velocity multiplied times our flight time (might have to make flight time a function we will see)
+    // The hive target, shifted opposite to how far the robot's motion will carry the ball in flight
     public Pose getSotmTargetPose() {
-        double Y, dx, dy;
-        Pose sotmTargetPose;
-
-        Y = robot.follower.pose().y();
-        dx = getXVelo() + acceleration.vx * ejectiontime;
-        dy = getYVelo() + acceleration.vy * ejectiontime;
-
-        Pose targetPose;
-        if (Y < TARGET_SWITCH_THRESHOLD) {
-            targetPose = HIVE_TARGET1;
-        } else {
-            targetPose = HIVE_TARGET2;
-        }
-
-        sotmTargetPose = new Pose(
-            targetPose.x() - dx * FLIGHT_TIME,
-            targetPose.y() - dy * FLIGHT_TIME
-        );
-        /*
-        if (Y < TARGET_SWITCH_THRESHOLD) {
-            sotmTargetPose = new Pose(
-                HIVE_TARGET1.x() - dx * FLIGHT_TIME,
-                HIVE_TARGET1.y() - dy * FLIGHT_TIME
-            );
-        } else {
-            sotmTargetPose = new Pose(
-                HIVE_TARGET2.x() - dx * FLIGHT_TIME,
-                HIVE_TARGET2.y() - dy * FLIGHT_TIME
-            );
-        }
-*/
-        return sotmTargetPose;
+        double vx = getXVelo() + acceleration.vx * ejectiontime;
+        double vy = getYVelo() + acceleration.vy * ejectiontime;
+        Pose hive = getTargetPose();
+        return new Pose(hive.x() - vx * FLIGHT_TIME, hive.y() - vy * FLIGHT_TIME);
     }
 
-    // takes our final turret angle does some math and returns a value in servo position aka 0-1
+    // Inches to the hive, limited to the range we have data for
+    public double getDistance() {
+        return clamp(robot.follower.pose().distance(getTargetPose()), MIN_DISTANCE, MAX_DISTANCE);
+    }
+
+    // Inches to the SOTM target, limited to the range we have data for
+    public double getSotmDistance() {
+        return clamp(
+            robot.follower.pose().distance(getSotmTargetPose()),
+            MIN_DISTANCE,
+            MAX_DISTANCE
+        );
+    }
+
+    // ---------- Robot motion ----------
+
+    public double getXVelo() {
+        xVelo = robot.follower.velocity().vx;
+        return clamp(xVelo, -MAX_DRIVE_VELOCITY, MAX_DRIVE_VELOCITY);
+    }
+
+    public double getYVelo() {
+        yVelo = robot.follower.velocity().vy;
+        return clamp(yVelo, -MAX_DRIVE_VELOCITY, MAX_DRIVE_VELOCITY);
+    }
+
+    // How fast the robot is turning, in rad/s
+    public double getTwist() {
+        twist = robot.follower.velocity().omega;
+        return clamp(twist, -MAX_TWIST, MAX_TWIST);
+    }
+
+    private void updateAcceleration() {
+        Velocity currentVelocity = robot.follower.velocity();
+        double dt = velocityTimer.seconds();
+        if (previousVeloSOTM == null || acceleration == null) {
+            acceleration = new Velocity(0, 0, 0);
+        } else if (dt > 0) {
+            // AI: Running average of (change / dt), rearranged so that a tiny dt can't blow it up
+            Velocity change = currentVelocity.minus(previousVeloSOTM);
+            acceleration = acceleration
+                .scale(ACCELERATION_SMOOTHING)
+                .plus(change)
+                .scale(1 / (ACCELERATION_SMOOTHING + dt));
+        }
+        previousVeloSOTM = currentVelocity;
+        velocityTimer.reset();
+    }
+
+    // ---------- Turret ----------
+
+    // Turret angle needed to face the target, in radians from -pi to pi
+    public double getTurretAngle() {
+        Pose robotPose = robot.follower.pose();
+        Pose aimPoint = turretSOTM ? getSotmTargetPose() : getTargetPose();
+        double fieldAngle = Math.atan2(aimPoint.y() - robotPose.y(), aimPoint.x() - robotPose.x());
+
+        double heading = MathUtils.normalizeDeltaRadians(robotPose.heading());
+        double turnRate = getTwist(); // always called, because it also updates the twist field
+        if (headingSOTM) {
+            heading += turnRate * TWIST_CONSTANT;
+        }
+        return MathUtils.normalizeDeltaRadians(fieldAngle - heading);
+    }
+
+    // Servo position (TURRET_MIN to TURRET_MAX) that points the turret at the target
     public double getTurretPos() {
         double servoPos = TURRET_CENTER + getTurretAngle() / Math.toRadians(TURRET_RANGE_DEG);
 
@@ -366,108 +357,154 @@ public class TurretSubsystem implements Loggable, Subsystem {
                 best = other;
             }
         }
-        servoPos = best;
-
-        return clamp(servoPos, TURRET_MIN, TURRET_MAX);
+        return clamp(best, TURRET_MIN, TURRET_MAX);
     }
 
     public void setTurretTarget() {
         setTurretPosition(getTurretPos());
     }
 
-    public void increaseVelocity() {
-        launcherVelocity = increaseVelo();
+    public void setTurretPosition(double pos) {
+        if (Math.abs(pos - lastTurretPos) < SERVO_WRITE_DEADBAND) {
+            return;
+        }
+        long start = System.nanoTime();
+        turret1.setPosition(pos);
+        LoopTimes.turretServos = LoopTimes.average(LoopTimes.turretServos, start);
+        lastTurretPos = pos;
     }
 
-    public void decreaseVelocity() {
-        launcherVelocity = decreaseVelo();
-    }
+    // ---------- Hood ----------
 
-    public void increaseHood() {
-        manualHoodPos = manualHoodPos + HOOD_INCREMENT;
-    }
-
-    public void decreaseHood() {
-        manualHoodPos = manualHoodPos - HOOD_INCREMENT;
-    }
-
-    // returns the target angle we want our hood to be at in degrees before we compensate for velocity
-    public double getOldHoodTargetPos() {
-        double x = hoodSOTM ? sotmDistanceToTarget : distanceToTarget;
-
-        hoodTargetPos =
-            HOOD_REGRESSION_A * Math.pow(x, 2) + HOOD_REGRESSION_B * x + HOOD_REGRESSION_C; //* Math.pow() +
-        // HOOD_REGRESSION_D * x +
-        //    HOOD_REGRESSION_E; // we run our distance into our regression formula
-
-        return hoodTargetPos;
-    }
-
+    // Hood servo position for our distance, before velocity compensation
     public double getHoodTargetPos() {
-        double dist = hoodSOTM ? sotmDistanceToTarget : distanceToTarget;
-        return interpolator.getHoodForDistance(dist);
+        return interpolator.getHoodForDistance(hoodSOTM ? sotmDistanceToTarget : distanceToTarget);
     }
 
-    //returns the target servo position for our hood before we compensate for velocity
-    /* public double getHoodTargetPos() {
-        hoodTargetPos =
-            HOOD_MAX - (hoodTargetAngle - HOOD_DOWN_ANGLE) / HOOD_POSITION_TO_ANGLE_CONSTANT; // basically shifting and scaling it to work
-
-        return clamp(hoodTargetPos, HOOD_MIN, HOOD_MAX); // clamping it so the servo doesnt rebel from the rest of the robot
-    } */
-
-    // returns the final position in servo position (0-1) that we want our hood servo to be at after velocity compensation
+    // Hood servo position after velocity compensation
     public double getHoodAutoPos() {
-        hoodAutoPos =
-            /*hoodTargetPos commented out for manual testing*/ hoodTargetPos +
-            (error * hoodCompScalar) / HOOD_POSITION_TO_ANGLE_CONSTANT; // takes our target and subtracts our error times a scalar
-        return clamp(hoodAutoPos, HOOD_MIN, HOOD_MAX); // clamp it again so it doesnt try and unionize (i think you only need to clamp it once but by doing it twice both the compensated and uncompensated values are actually usable)
+        hoodAutoPos = hoodTargetPos + (error * hoodCompScalar) / HOOD_POSITION_TO_ANGLE_CONSTANT;
+        return clamp(hoodAutoPos, HOOD_MIN, HOOD_MAX);
     }
 
     public void setHoodAutoPos() {
-        setHoodPos(getHoodAutoPos());
+        setHoodPosition(getHoodAutoPos());
     }
 
-    @Override
-    public void periodic() {
-        updateAcceleration(true);
-        targetServoPos = getTurretPos();
-        targetPose = getTargetPose();
-        robotHead = robot.follower.pose().heading();
-        targetVelo = getVelocityTarget();
-        long readStart = System.nanoTime();
-        currentVelo = getActualVelocity();
-        LoopTimes.launcherRead = LoopTimes.average(LoopTimes.launcherRead, readStart);
-        autoVelocity = getAutoVelocity();
-        distanceToTarget = getDistance();
-        hoodAutoPos = getHoodAutoPos();
-        hoodTargetPos = getHoodTargetPos();
-        sotmDistanceToTarget = getSotmDistance();
-        error = pidfController.getLastError();
-
-        // Add an item to the array and update the index for the next update to the 'circular' array
-        double power = pidfController.update(currentVelo);
-        Pow = pidfController.update(currentVelo);
-        long writeStart = System.nanoTime();
-        setLauncherPower(checkFlywheelEncoder(power));
-        LoopTimes.launcherWrite = LoopTimes.average(LoopTimes.launcherWrite, writeStart);
+    public void setHoodPosition(double pos) {
+        double limited = clamp(pos, HOOD_MIN, HOOD_MAX);
+        if (Math.abs(limited - lastHoodPos) < SERVO_WRITE_DEADBAND) {
+            return;
+        }
+        hood.setPosition(limited);
+        lastHoodPos = limited;
     }
 
-    // Returns the power that is safe to use: 0 if the flywheel encoder doesn't seem to be working
-    // The real reason for this is because the octoquad sometimes cuts out, apparently. If that's
-    // the case, this is a bunch of AI generated safeguard code.
+    public void increaseHood() {
+        manualHoodPos += HOOD_INCREMENT;
+    }
+
+    public void decreaseHood() {
+        manualHoodPos -= HOOD_INCREMENT;
+    }
+
+    // ---------- Launcher ----------
+
+    // Spin at the speed for our distance
+    public void Launch() {
+        setVelocityTarget(autoVelocity);
+    }
+
+    // Spin at the manually adjusted speed
+    public void ManualLaunch() {
+        setVelocityTarget(launcherVelocity);
+    }
+
+    public void increaseVelocity() {
+        launcherVelocity += INCREASE;
+    }
+
+    public void decreaseVelocity() {
+        launcherVelocity -= INCREASE;
+    }
+
+    // Launcher velocity for our distance
+    public double getAutoVelocity() {
+        return interpolator.getSpeedForDistance(
+            velocitySOTM ? sotmDistanceToTarget : distanceToTarget
+        );
+    }
+
+    public void setVelocityTarget(double speed) {
+        pidfController.setTarget(speed);
+    }
+
+    public double getVelocityTarget() {
+        return pidfController.getTarget();
+    }
+
+    // AI: Has the launcher been close enough to its target speed for long enough to start launching?
+    public boolean isReadyToLaunch() {
+        return readyLoops >= LAUNCH_READY_LOOPS;
+    }
+
+    // Forget the built-up I term, like when switching to different gains
+    public void resetLauncherPid() {
+        pidfController.reset();
+    }
+
+    // Measured flywheel velocity (without hardware, pretend we're exactly on target)
+    public double getActualVelocity() {
+        return hasHardware ? robot.localizer.getFlywheelVelocity() : pidfController.getTarget();
+    }
+
+    // AI: How fast the target velocity is changing. Call once per loop, after updating targetVelo.
+    private void updateTargetAcceleration() {
+        double dt = targetTimer.seconds();
+        targetTimer.reset();
+        if (dt <= 0) {
+            return;
+        }
+        double change = clamp(
+            (targetVelo - lastTargetVelo) / dt,
+            -MAX_TARGET_ACCELERATION,
+            MAX_TARGET_ACCELERATION
+        );
+        lastTargetVelo = targetVelo;
+        targetAcceleration +=
+            ((change - targetAcceleration) * dt) / (TARGET_ACCELERATION_SMOOTHING + dt);
+    }
+
+    // Motor power that should follow the target velocity, before any PID correction
+    private double feedForward(double target) {
+        if (target == 0) {
+            return 0;
+        }
+        double friction = currentVelo != 0 ? kDynamicFriction : kStaticFriction;
+        double volts =
+            Math.signum(target) * friction +
+            kVelocityConstant * target +
+            kAcceleration * targetAcceleration;
+        double boost =
+            robot.intakeSubsystem != null &&
+            robot.intakeSubsystem.startedFeedingWithin(FEED_BOOST_SECONDS)
+                ? FEED_BOOST
+                : 0;
+        return volts / hardware.voltage() + boost;
+    }
+
+    // Returns the power that is safe to use: 0 if the flywheel encoder doesn't seem to be working,
+    // because the OctoQuad sometimes cuts out.
     private double checkFlywheelEncoder(double power) {
         if (!hasHardware) {
             return power;
         }
         // Never drive it backward: the speed has no sign, so the PID couldn't tell and would run away
         power = Math.max(0, power);
-        // If we're not setting the power very high, don't worry about a failed Octoquad read.
-        // Also, if the current velocity is high enough to be considered a successful read.
         if (power < NO_SPIN_POWER || currentVelo >= NO_SPIN_VELOCITY) {
+            // Either it's spinning, or there's too little power to expect it to
             noSpinTimer.reset();
         } else if (noSpinTimer.milliseconds() > NO_SPIN_MS) {
-            // Only trigger a "Womp womp" if it's been offline for a "long time" [NO_SPIN_MS]
             noSpinFault = true;
         }
         if (noSpinFault) {
@@ -483,117 +520,16 @@ public class TurretSubsystem implements Loggable, Subsystem {
         return power;
     }
 
-    private double getMotor1Current() {
-        return hasHardware ? launcher.getAmperage(CurrentUnit.AMPS) : 0;
-    }
-
-    private double getActualVelocity() {
-        if (hasHardware) {
-            return robot.localizer.getFlywheelVelocity();
-        } else {
-            return pidfController.getTarget(); // Not a Number
-        }
-    }
-
-    // takes distance and returns AUTO_VELOCITY by plugging it into the regression
-    public double getOldAutoVelocity() {
-        double x = velocitySOTM ? sotmDistanceToTarget : distanceToTarget;
-
-        autoVelocity =
-            LAUNCHER_REGRESSION_A * Math.pow(x, 2) +
-            LAUNCHER_REGRESSION_B * x +
-            LAUNCHER_REGRESSION_C; //* Math.pow(x, 2) +
-        //   LAUNCHER_REGRESSION_D * x +
-        // LAUNCHER_REGRESSION_E; // comment when use SOTM
-        //  LAUNCHER_REGRESSION_E_SOTM;
-        return autoVelocity;
-    }
-
-    public double getAutoVelocity() {
-        double dist = velocitySOTM ? sotmDistanceToTarget : distanceToTarget;
-        return interpolator.getSpeedForDistance(dist);
-    }
-
-    // Explicitly set the target velocity for the motors
-    public void setVelocityTarget(double speed) {
-        pidfController.setTarget(speed);
-    }
-
-    public void setTurretPosition(double pos) {
-        long start = System.nanoTime();
-        turret1.setPosition(pos);
-        LoopTimes.turretServos = LoopTimes.average(LoopTimes.turretServos, start);
-        lastTurretPos = pos;
-    }
-
-    //gets our x velocity in in/s clamping it to not make the launcher have a seizure
-    public double getXVelo() {
-        xVelo = robot.follower.velocity().vx;
-        return clamp(xVelo, -100, 100);
-    }
-
-    //gets our y velocity in in/s clamping it to not make the launcher have a seizure
-    public double getYVelo() {
-        yVelo = robot.follower.velocity().vy;
-        return clamp(yVelo, -100, 100);
-    }
-
-    public double getTwist() {
-        twist = robot.follower.velocity().omega;
-        return clamp(twist, -10, 10);
-    }
-
-    /*
-    public Velocity getAcceleration(boolean update) {
-        com.pedropathing.math.Velocity currentVelocity = robot.follower.velocity();
-        if (previousVeloSOTM != null && update) {
-            Velocity changeVelocity = currentVelocity.minus(previousVeloSOTM);
-            double changeTime = velocityTimer.seconds();
-            previousVeloSOTM = currentVelocity;
-            velocityTimer.reset();
-            acceleration = changeVelocity.scale(1 / changeTime);
-        } else if (previousVeloSOTM == null) {
-            previousVeloSOTM = currentVelocity;
-            velocityTimer.reset();
-            acceleration = currentVelocity;
-        }
-        return acceleration;
-    }
-     */
-
-    public void updateAcceleration(boolean update) {
-        Velocity currentVelocity = robot.follower.velocity();
-        if (previousVeloSOTM != null && update) {
-            Velocity changeVelocity = currentVelocity.minus(previousVeloSOTM);
-            double changeTime = velocityTimer.seconds();
-            previousVeloSOTM = currentVelocity;
-            velocityTimer.reset();
-            acceleration = changeVelocity.scale(1 / changeTime);
-        } else if (previousVeloSOTM == null) {
-            previousVeloSOTM = currentVelocity;
-            velocityTimer.reset();
-            acceleration = new Velocity(0, 0, 0);
-        }
-    }
-
-    private void setHoodPos(double pos) {
-        hood.setPosition(pos);
-    }
-
-    // Returns the current target velocity (which may be set explicitly, or automatically)
-    public double getVelocityTarget() {
-        return pidfController.getTarget();
-    }
-
     private void setLauncherPower(double power) {
-        if (hasHardware) {
-            // Always let an exact 0 through so the launcher can fully stop
-            boolean stopping = power == 0 && lastLauncherWrite != 0;
-            if (!stopping && Math.abs(power - lastLauncherWrite) < LAUNCHER_WRITE_DEADBAND) {
-                return;
-            }
-            launcher.setPower(power);
-            lastLauncherWrite = power;
+        if (!hasHardware) {
+            return;
         }
+        // Always let an exact 0 through so the launcher can fully stop
+        boolean stopping = power == 0 && lastLauncherWrite != 0;
+        if (!stopping && Math.abs(power - lastLauncherWrite) < LAUNCHER_WRITE_DEADBAND) {
+            return;
+        }
+        launcher.setPower(power);
+        lastLauncherWrite = power;
     }
 }

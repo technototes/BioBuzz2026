@@ -8,13 +8,17 @@ import com.technototes.library.hardware.motor.EncodedMotor;
 import com.technototes.library.hardware.servo.Servo;
 import com.technototes.library.structure.CommandOpMode;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
+import org.firstinspires.ftc.teamcode.bottwo.Robot;
 import org.firstinspires.ftc.teamcode.bottwo.Setup;
+import org.firstinspires.ftc.teamcode.bottwo.subsystems.TurretSubsystem;
 
 @Configurable
 @TeleOp(name = "turret", group = "validators")
 public class tourretvalidator extends CommandOpMode {
 
     private Servo rotatingservo1;
+    public Robot robot;
 
     private Servo hoodservo;
 
@@ -26,7 +30,7 @@ public class tourretvalidator extends CommandOpMode {
     public static double up = 0.1;
     public static double down = 0.5;
 
-    public static double velocity = -0.5;
+    public static double velocity = .95;
     public static double velocity2 = 0.5;
 
     @Override
@@ -45,20 +49,16 @@ public class tourretvalidator extends CommandOpMode {
 
         telemetry.addLine("Move right stick to rotate turret");
         double pos = .5;
-        rotatingservo1.setPosition(pos);
 
         telemetry.addLine("Move up and down");
-        double hoodpos = 0.5;
+        double hoodpos = 0.7;
         hoodservo.setPosition(hoodpos);
         telemetry.addData("hoodpos", hoodpos);
 
         telemetry.addLine("Increase velocity");
         double po = ((this.gamepad1.left_stick_x + 1) / 2) * -1;
-        launcher.setPower(0);
-        telemetry.addData("launcher speed", launcher.getPower());
-        double velo = this.gamepad1.right_trigger;
-        intake.setPower(velo);
-        transfer1.setPower(velo);
-        transfer2.setPower(velo);
+        launcher.setPower(1);
+        telemetry.addData("launcher speed", launcher.getVelocity());
+        telemetry.addData("launcher Current", launcher.getAmperage(CurrentUnit.AMPS));
     }
 }

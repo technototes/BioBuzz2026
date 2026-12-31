@@ -26,6 +26,8 @@ public class ShooterOctoQuadLocalizer extends OctoQuadLocalizer {
     private final ElapsedTime sinceGoodFlywheelRead = new ElapsedTime();
     private MotionState motion;
     private double flywheelVelocity;
+    private int flywheelPosition;
+    private long flywheelReadNanos;
 
     public ShooterOctoQuadLocalizer(HardwareMap h, OctoQuadConfig config) {
         super(h, config);
@@ -47,6 +49,8 @@ public class ShooterOctoQuadLocalizer extends OctoQuadLocalizer {
             // ever spins one way, so ignore the sign: then the encoder direction can't be set wrong.
             flywheelVelocity =
                 (Math.abs((double) encoders.velocities[FLYWHEEL_PORT]) * 1000) / sampleMs;
+            flywheelPosition = encoders.positions[FLYWHEEL_PORT];
+            flywheelReadNanos = System.nanoTime();
             sinceGoodFlywheelRead.reset();
         }
         if (position.isDataValid()) {
@@ -81,6 +85,16 @@ public class ShooterOctoQuadLocalizer extends OctoQuadLocalizer {
     // Flywheel speed in ticks per second, never negative
     public double getFlywheelVelocity() {
         return flywheelVelocity;
+    }
+
+    // AI: Raw encoder count at the last good read. Unlike the velocity, it isn't averaged over time.
+    public int getFlywheelPosition() {
+        return flywheelPosition;
+    }
+
+    // AI: System.nanoTime() of the last good read
+    public long getFlywheelReadNanos() {
+        return flywheelReadNanos;
     }
 
     public double msSinceGoodFlywheelRead() {

@@ -43,7 +43,7 @@ public class PedroConstants {
         c.name.set("octoquad");
         c.xPodPort.set(2);
         c.yPodPort.set(1);
-        c.ticksPerUnit.set(487.875);
+        c.ticksPerUnit.set(505.316944406); //487.875);
         c.xPodOffset.set(-3.382); // from cad but i trust it more
         c.yPodOffset.set(1.975); // from cad but i trust it more
         c.xPodDirection.set(OctoQuad.EncoderDirection.REVERSE);
