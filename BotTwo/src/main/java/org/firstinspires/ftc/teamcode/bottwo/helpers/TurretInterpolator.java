@@ -31,18 +31,18 @@ public class TurretInterpolator {
 
         // AI: Distance to Speed observed values. Speeds were observed with 12:28 launcher gearing, then
         // multiplied by 9/14 for 16:24 (12/30/26) to keep the same wheel speed.
-        entry(24, 1093, 0.64);
-        entry(28, 1096, 0.70);
-        entry(32, 1099, 0.75);
-        entry(36, 1119, 0.79);
-        entry(40, 1138, 0.775);
-        entry(44, 1164, 0.79);
-        entry(52, 1189, 0.91);
-        entry(60, 1234, 0.98);
-        entry(68, 1254, 1.00);
+        entry(24, 1085, 0.64);
+        entry(28, 1088, 0.70);
+        entry(32, 1091, 0.75);
+        entry(36, 1111, 0.79);
+        entry(40, 1131, 0.775);
+        entry(44, 1156, 0.79);
+        entry(52, 1181, 0.91);
+        entry(60, 1226, 0.98);
+        entry(68, 1246, 1.00);
         // This is the extreme
         // and it's just manually entered, not actually observed!
-        entry(75, 1286, 1.00);
+        entry(75, 1278, 1.00);
     }
 
     // Helper for interpolation data entry

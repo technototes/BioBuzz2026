@@ -56,7 +56,10 @@ public class TurretSubsystem implements Loggable, Subsystem {
     public static boolean hoodSOTM = true;
     public static boolean headingSOTM = false;
 
-    public static double FLIGHT_TIME = 0.74; // seconds the ball is in the air
+    // AI: Seconds the ball is in the air: FLIGHT_TIME_BASE + FLIGHT_TIME_PER_INCH * inches to the hive.
+    // Timed from 39 balls in the 12/31/26 video, from 24 to 64 inches, to within about 0.05 s.
+    public static double FLIGHT_TIME_BASE = 0.42;
+    public static double FLIGHT_TIME_PER_INCH = 0.0043;
     public static double ejectiontime = .07; // seconds of acceleration to add to our velocity
     // AI: Seconds to smooth the measured acceleration over. Without it, sensor noise made the target speed
     // jump by up to 185 ticks/sec from one loop to the next. Longer = steadier but later.
@@ -81,13 +84,23 @@ public class TurretSubsystem implements Loggable, Subsystem {
     public static double HOOD_MAX = 1;
     public static double HOOD_INCREMENT = 0.01; // manual adjustment per button press
     // Velocity compensation: hood degrees to add per tick/sec of launcher error (0 = off)
-    public static double hoodCompScalar = -0.02;
+    public static double hoodCompScalar = 0;
     public static double HOOD_POSITION_TO_ANGLE_CONSTANT = 43.42105; // degrees per 1.0 of servo
+
+    // AI: The first ball leaves while the launcher is a little fast and the last one while it's slow, so
+    // slide the hood during the burst to make up for it. These get added to the hood position, and by
+    // the distance table 0.01 is about 0.4 inches (higher = farther). First ball still long: make
+    // HOOD_FIRST_BALL more negative. Last ball still short: make HOOD_LAST_BALL bigger. 0 = off.
+    public static double HOOD_FIRST_BALL = 0.00; // also used whenever we aren't feeding
+    public static double HOOD_LAST_BALL = 0;
+    // Seconds after feeding starts to begin and finish sliding. The servo lags behind this a little.
+    public static double HOOD_SLIDE_START = 0.22;
+    public static double HOOD_SLIDE_END = 0.35;
 
     // ---------- Launcher ----------
 
     // Launcher error (target - actual, in ticks/sec) that is close enough to start launching
-    public static double LAUNCH_MIN_ERROR = -28; // this much too fast
+    public static double LAUNCH_MIN_ERROR = -38; // this much too fast
     public static double LAUNCH_MAX_ERROR = 24; // this much too slow
     public static int LAUNCH_READY_LOOPS = 2; // loops in a row it has to be close enough
 
@@ -97,6 +110,10 @@ public class TurretSubsystem implements Loggable, Subsystem {
     // motor power (-1 to 1), so P is around .001. Velocity control generally wants I, not D.
     // See doc/launcher-pid-history.md for past values.
     public static PIDFCoefficients launchPID = new PIDFCoefficients(0.005, 0.003, 0.0, 0);
+    // AI: When the launcher is more than BRAKE_BAND ticks/sec too fast, use this P for the rest of the
+    // error, so it brakes instead of slowly easing off the power. Set it to launchPID's P to turn it off.
+    public static double BRAKE_P = 0.02;
+    public static double BRAKE_BAND = 25;
     // Only integrate while within this many ticks/sec of target, so spin-up from rest doesn't
     // wind up I and overshoot. Read once at startup: restart the OpMode after changing it.
     public static double LAUNCHER_I_ZONE = 100;
@@ -116,11 +133,13 @@ public class TurretSubsystem implements Loggable, Subsystem {
     public static double MAX_TARGET_ACCELERATION = 1000;
     public static double TARGET_ACCELERATION_SMOOTHING = 0.05; // seconds; longer = smoother but later
 
-    // AI: Extra motor power for the first moments of feeding, because each ball slows the launcher down and
-    // waiting to measure that is too late. 0 = off. From simulation, not tested: 0.2 for 0.4 s cut how
-    // slow the 4th ball was by about a third. Too much makes the launcher fast after the burst.
-    public static double FEED_BOOST = 0.15;
-    public static double FEED_BOOST_SECONDS = 0.4;
+    // AI: Extra motor power while the balls go through, because each one slows the launcher down and
+    // waiting to measure that is too late. 0 = off. Too much makes the launcher fast after the burst.
+    public static double FEED_BOOST = 0.2;
+    // The gate has to open first: the first ball gets to the wheel about 0.12 to 0.15 s after feeding
+    // starts (12/31/26 logs), and boosting before then makes that ball leave too fast.
+    public static double FEED_BOOST_DELAY = 0.13; // seconds
+    public static double FEED_BOOST_SECONDS = 0.35; // how long it lasts, after the delay
 
     // Every hub write costs a few ms, so skip launcher power changes too small to matter.
     public static double LAUNCHER_WRITE_DEADBAND = 0.005; // motor power
@@ -147,6 +166,10 @@ public class TurretSubsystem implements Loggable, Subsystem {
 
     @Log.Number(name = "yvelo")
     public static double yVelo = 0;
+
+    // AI: Fastest the robot has driven since Start, in in/s
+    @Log.Number(name = "Max speed")
+    public static double maxSpeed = 0;
 
     public static double twist = 0;
     public static Velocity previousVeloSOTM;
@@ -237,6 +260,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
         targetServoPos = getTurretPos();
         targetPose = getTargetPose();
         robotHead = robot.follower.pose().heading();
+        maxSpeed = Math.max(maxSpeed, Math.hypot(xVelo, yVelo));
         targetVelo = getVelocityTarget();
         updateTargetAcceleration();
 
@@ -255,7 +279,7 @@ public class TurretSubsystem implements Loggable, Subsystem {
         hoodAutoPos = getHoodAutoPos();
 
         // Only update once per loop: each call advances the PID's I and D terms
-        Pow = pidfController.update(currentVelo);
+        Pow = pidfController.update(currentVelo) - extraBraking();
 
         long writeStart = System.nanoTime();
         setLauncherPower(checkFlywheelEncoder(Pow));
@@ -274,7 +298,8 @@ public class TurretSubsystem implements Loggable, Subsystem {
         double vx = getXVelo() + acceleration.vx * ejectiontime;
         double vy = getYVelo() + acceleration.vy * ejectiontime;
         Pose hive = getTargetPose();
-        return new Pose(hive.x() - vx * FLIGHT_TIME, hive.y() - vy * FLIGHT_TIME);
+        double flightTime = FLIGHT_TIME_BASE + FLIGHT_TIME_PER_INCH * getDistance();
+        return new Pose(hive.x() - vx * flightTime, hive.y() - vy * flightTime);
     }
 
     // Inches to the hive, limited to the range we have data for
@@ -383,8 +408,22 @@ public class TurretSubsystem implements Loggable, Subsystem {
 
     // Hood servo position after velocity compensation
     public double getHoodAutoPos() {
-        hoodAutoPos = hoodTargetPos + (error * hoodCompScalar) / HOOD_POSITION_TO_ANGLE_CONSTANT;
+        hoodAutoPos =
+            hoodTargetPos +
+            burstHoodOffset() +
+            (error * hoodCompScalar) / HOOD_POSITION_TO_ANGLE_CONSTANT;
         return clamp(hoodAutoPos, HOOD_MIN, HOOD_MAX);
+    }
+
+    // AI: How far to move the hood for the ball that's leaving now
+    private double burstHoodOffset() {
+        double seconds = robot.intakeSubsystem == null ? 0 : robot.intakeSubsystem.secondsFeeding();
+        double slide = clamp(
+            (seconds - HOOD_SLIDE_START) / (HOOD_SLIDE_END - HOOD_SLIDE_START),
+            0,
+            1
+        );
+        return HOOD_FIRST_BALL + slide * (HOOD_LAST_BALL - HOOD_FIRST_BALL);
     }
 
     public void setHoodAutoPos() {
@@ -458,6 +497,12 @@ public class TurretSubsystem implements Loggable, Subsystem {
         return hasHardware ? robot.localizer.getFlywheelVelocity() : pidfController.getTarget();
     }
 
+    // AI: Power to take away when the launcher is well above its target
+    private double extraBraking() {
+        double tooFast = currentVelo - targetVelo - BRAKE_BAND;
+        return tooFast > 0 ? (BRAKE_P - launchPID.p) * tooFast : 0;
+    }
+
     // AI: How fast the target velocity is changing. Call once per loop, after updating targetVelo.
     private void updateTargetAcceleration() {
         double dt = targetTimer.seconds();
@@ -487,7 +532,10 @@ public class TurretSubsystem implements Loggable, Subsystem {
             kAcceleration * targetAcceleration;
         double boost =
             robot.intakeSubsystem != null &&
-            robot.intakeSubsystem.startedFeedingWithin(FEED_BOOST_SECONDS)
+            robot.intakeSubsystem.feedingBetween(
+                FEED_BOOST_DELAY,
+                FEED_BOOST_DELAY + FEED_BOOST_SECONDS
+            )
                 ? FEED_BOOST
                 : 0;
         return volts / hardware.voltage() + boost;

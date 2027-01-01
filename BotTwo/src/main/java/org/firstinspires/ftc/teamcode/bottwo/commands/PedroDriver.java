@@ -5,6 +5,7 @@ import com.pedropathing.follower.Follower;
 import com.pedropathing.follower.ManualDrive;
 import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
+import com.qualcomm.robotcore.util.ElapsedTime;
 import com.technototes.library.command.Command;
 import com.technototes.library.control.Stick;
 import com.technototes.library.logger.Log;
@@ -46,6 +47,10 @@ public class PedroDriver implements Command, Loggable {
     public static double driveSpeed = 1;
     public static PIDFCoefficients vizPIDValues = new PIDFCoefficients(0.012, 0.0000, 0.001, 0);
     public static PIDFCoefficients snapPIDValues = new PIDFCoefficients(0.0005, 0, 0.00, 0);
+    // AI: Building the Pose and DrvVec text takes about 0.7 ms, and the driver station only updates about
+    // 4 times a second, so don't build it every loop
+    public static double TEXT_UPDATE_MS = 250;
+    private final ElapsedTime textTimer = new ElapsedTime();
     PIDFController vizPid;
     PIDFController snapPid;
     public static double SIGN = 1;
@@ -282,7 +287,11 @@ public class PedroDriver implements Command, Loggable {
     @Override
     public void execute() {
         // If subsystem is busy it is running a path, just ignore the stick.
-        ShowDriveInfo(driveStyle, driveMode, follower);
+        boolean updateText = textTimer.milliseconds() >= TEXT_UPDATE_MS;
+        if (updateText) {
+            textTimer.reset();
+            ShowDriveInfo(driveStyle, driveMode, follower);
+        }
         if (follower.isBusy() || driveStyle == DrivingStyle.Hold) {
             //follower.update(); // not needed either
             drvVec = "busy";
@@ -303,7 +312,9 @@ public class PedroDriver implements Command, Loggable {
         }
         if (driveMode == DrivingMode.RobotCentric || driveMode == DrivingMode.FieldCentric) {
             double rot = getRotation(fwdVal, strafeVal);
-            ShowDriveVectors(fwdVal, strafeVal, rot, headingOffset);
+            if (updateText) {
+                ShowDriveVectors(fwdVal, strafeVal, rot, headingOffset);
+            }
             if (driveMode == DrivingMode.FieldCentric) {
                 double heading = follower.pose().heading();
                 follower.manual(

@@ -24,7 +24,7 @@ public class IntakeSubsystem implements Loggable, Subsystem {
     public static double TRANSFER2_HOLD_VELOCITY = 0;
     public static double INTAKE_FEED_VELOCITY = 0.75;
     public static double TRANSFER1_FEED_VELOCITY = 0.8;
-    public static double TRANSFER2_FEED_VELOCITY = 0.8;
+    public static double TRANSFER2_FEED_VELOCITY = 0.95;
     public static double BLOCK_POSITION = 0.485;
     public static double REGURGITATE_VELOCITY = -0.7;
 
@@ -131,9 +131,15 @@ public class IntakeSubsystem implements Loggable, Subsystem {
         setGatePosition(FIRE_POSITION);
     }
 
-    // AI: Have we been feeding balls into the launcher for less than this many seconds?
-    public boolean startedFeedingWithin(double seconds) {
-        return mode == Mode.FEED && sinceFeedStart.seconds() < seconds;
+    // AI: How long we've been feeding balls into the launcher, or 0 if we aren't
+    public double secondsFeeding() {
+        return mode == Mode.FEED ? sinceFeedStart.seconds() : 0;
+    }
+
+    // AI: Are we feeding, and did it start between this many seconds ago?
+    public boolean feedingBetween(double minSeconds, double maxSeconds) {
+        double seconds = sinceFeedStart.seconds();
+        return mode == Mode.FEED && seconds >= minSeconds && seconds < maxSeconds;
     }
 
     public void Reject() {

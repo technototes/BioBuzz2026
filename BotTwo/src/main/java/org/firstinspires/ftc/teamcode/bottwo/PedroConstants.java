@@ -36,7 +36,7 @@ public class PedroConstants {
         c.backLeftDirection.set(DcMotorSimple.Direction.FORWARD);
         c.backRightDirection.set(DcMotorSimple.Direction.REVERSE);
         // Skip drive motor writes smaller than this. Each write costs a few ms of loop time.
-        c.powerThreshold.set(0.02);
+        c.powerThreshold.set(0.04);
     });
     // all this octoquad stuff is prob wrong cause one of the odo pods was dead
     public static OctoQuadConfig localizerConfig = new OctoQuadConfig(c -> {

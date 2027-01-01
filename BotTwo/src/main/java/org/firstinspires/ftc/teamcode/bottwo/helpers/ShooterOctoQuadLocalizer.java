@@ -7,6 +7,8 @@ import com.pedropathing.math.Velocity;
 import com.pedropathing.revhub.localizers.OctoQuadConfig;
 import com.pedropathing.revhub.localizers.OctoQuadLocalizer;
 import com.qualcomm.hardware.digitalchickenlabs.OctoQuad;
+import com.qualcomm.hardware.digitalchickenlabs.OctoQuadImpl;
+import com.qualcomm.hardware.lynx.LynxI2cDeviceSynch;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
@@ -18,6 +20,15 @@ public class ShooterOctoQuadLocalizer extends OctoQuadLocalizer {
 
     public static int FLYWHEEL_PORT = 3; // counting from 0
     public static int FLYWHEEL_SAMPLE_MS = 50; // longer = smoother but slower to react
+
+    // AI: After a failed read, ask for the fast I2C speed again. It's normally only set at Init, and after
+    // an I2C fault every read got about 5 ms slower until the next Init, as if the hub had gone back to
+    // its default slow speed.
+    public static boolean RESTORE_LINK_SPEED = true;
+    public static double LINK_RESTORE_MS = 100; // wait at least this long between tries
+    public static int linkFixes = 0; // times we've done it since Init
+    private final ElapsedTime sinceLinkFix = new ElapsedTime();
+    private boolean readFailed = false;
 
     private final DistanceUnit unit;
     private final int sampleMs;
@@ -34,6 +45,7 @@ public class ShooterOctoQuadLocalizer extends OctoQuadLocalizer {
         unit = config.globalDistanceUnit.get();
         sampleMs = FLYWHEEL_SAMPLE_MS;
         octoQuad.setSingleVelocitySampleInterval(FLYWHEEL_PORT, sampleMs);
+        linkFixes = 0;
     }
 
     @Override
@@ -43,7 +55,11 @@ public class ShooterOctoQuadLocalizer extends OctoQuadLocalizer {
             super.update();
             return;
         }
+        restoreLinkSpeed();
         octoQuad.readLocalizerDataAndAllEncoderData(position, encoders);
+        if (!encoders.isDataValid() || !position.isDataValid()) {
+            readFailed = true;
+        }
         if (encoders.isDataValid()) {
             // The OctoQuad reports ticks per sample, so convert to ticks per second. The flywheel only
             // ever spins one way, so ignore the sign: then the encoder direction can't be set wrong.
@@ -67,6 +83,24 @@ public class ShooterOctoQuadLocalizer extends OctoQuadLocalizer {
                 )
             );
         }
+    }
+
+    private void restoreLinkSpeed() {
+        if (
+            !RESTORE_LINK_SPEED ||
+            !readFailed ||
+            sinceLinkFix.milliseconds() < LINK_RESTORE_MS ||
+            !(octoQuad instanceof OctoQuadImpl)
+        ) {
+            return;
+        }
+        Object link = ((OctoQuadImpl) octoQuad).getDeviceClient();
+        if (link instanceof LynxI2cDeviceSynch) {
+            ((LynxI2cDeviceSynch) link).setBusSpeed(LynxI2cDeviceSynch.BusSpeed.FAST_400K);
+            linkFixes++;
+        }
+        readFailed = false;
+        sinceLinkFix.reset();
     }
 
     @Override

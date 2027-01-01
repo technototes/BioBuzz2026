@@ -99,6 +99,7 @@ public class MainTele extends CommandOpMode implements Loggable {
         }
         TeleCommands.Hold(robot);
         LaunchLog.begin();
+        TurretSubsystem.maxSpeed = 0;
     }
 
     @Override

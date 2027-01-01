@@ -22,7 +22,8 @@ import org.firstinspires.ftc.teamcode.bottwo.subsystems.TurretSubsystem;
  *
  * <p>t is when the OctoQuad was read, pos and vel are that reading, and target/power/volt are what
  * the controller used on the same loop. amps is blank on loops that didn't read it. feed is whether
- * balls are being fed, and button is whether the driver is holding the launch button.
+ * balls are being fed, and button is whether the driver is holding the launch button. vx and vy are the
+ * robot's velocity on the field in in/s. linkfixes counts ShooterOctoQuadLocalizer.linkFixes.
  */
 @Configurable
 public final class LaunchLog {
@@ -43,6 +44,9 @@ public final class LaunchLog {
         sAmps = new float[N];
     private static final boolean[] sFeed = new boolean[N],
         sButton = new boolean[N];
+    private static final float[] sVx = new float[N],
+        sVy = new float[N];
+    private static final int[] sLinkFixes = new int[N];
 
     // Only the OpMode thread writes this, after filling in the row, so the web thread never has to
     // lock (and can't stall the robot's loop).
@@ -93,6 +97,9 @@ public final class LaunchLog {
         // LaunchCommand waits for the launcher to get up to speed.
         sFeed[k] = hw.transfer2.getPower() > 0;
         sButton[k] = launchPressed;
+        sVx[k] = (float) TurretSubsystem.xVelo;
+        sVy[k] = (float) TurretSubsystem.yVelo;
+        sLinkFixes[k] = ShooterOctoQuadLocalizer.linkFixes;
         count++;
     }
 
@@ -100,13 +107,13 @@ public final class LaunchLog {
         int to = count;
         int from = Math.max(0, to - N);
         StringBuilder sb = new StringBuilder((to - from) * 56 + 256);
-        sb.append(header).append("t,pos,vel,target,power,volt,amps,feed,button\n");
+        sb.append(header).append("t,pos,vel,target,power,volt,amps,feed,button,vx,vy,linkfixes\n");
         for (int s = from; s < to; s++) {
             int k = s % N;
             sb.append(
                 String.format(
                     Locale.US,
-                    "%.5f,%d,%.1f,%.1f,%.4f,%.3f,%s,%d,%d\n",
+                    "%.5f,%d,%.1f,%.1f,%.4f,%.3f,%s,%d,%d,%.1f,%.1f,%d\n",
                     (sNanos[k] - sNanos[from % N]) / 1e9,
                     sPos[k],
                     sVel[k],
@@ -115,7 +122,10 @@ public final class LaunchLog {
                     sVolt[k],
                     Float.isNaN(sAmps[k]) ? "" : String.format(Locale.US, "%.3f", sAmps[k]),
                     sFeed[k] ? 1 : 0,
-                    sButton[k] ? 1 : 0
+                    sButton[k] ? 1 : 0,
+                    sVx[k],
+                    sVy[k],
+                    sLinkFixes[k]
                 )
             );
         }
